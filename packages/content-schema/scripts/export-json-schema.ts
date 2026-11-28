@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { Account } from '../src/account.ts';
 import { Chapter } from '../src/chapter.ts';
 import { Formula } from '../src/formula.ts';
-import { FormulaLinks, HandoutBank, HandoutDecks } from '../src/handout.ts';
+import { FormulaLinks, HandoutBank, HandoutBanks, HandoutDecks } from '../src/handout.ts';
 import { Layout } from '../src/layout.ts';
 import { Level } from '../src/level.ts';
 import { ObjectiveFile } from '../src/objective.ts';
@@ -31,6 +31,7 @@ const targets = {
   'level.schema.json': Level,
   'handout.schema.json': HandoutBank,
   'handout-decks.schema.json': HandoutDecks,
+  'handout-banks.schema.json': HandoutBanks,
   'handout-formula-links.schema.json': FormulaLinks,
   'formula.schema.json': Formula,
 } as const;

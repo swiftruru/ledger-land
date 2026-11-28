@@ -1,7 +1,19 @@
 // 講義題庫的 schema 與交叉檢查（src/handout.ts）：三個檔案一致時沒有 issue；段落重疊、題目不在範圍、ID 對照不一致、不收的題沒原因、答案不同的題沒指向另一題都要抓到。
-// 題目文字是自己編的。
+// 多題庫（2026-11-29）：題庫 ID 規則與保留字、六種原因與 note 規則、keep 與 defaultReason、跨題庫的 ID 不重複、issue 的 file 路徑帶題庫 ID。題目文字是自己編的。
 import { describe, expect, it } from 'vitest';
-import { splitHandout, validateHandout } from '../src/index.ts';
+import {
+  HANDOUT_EXCLUSION_REASONS,
+  HANDOUT_EXCLUSION_RULES,
+  HandoutBankId,
+  HandoutBanks,
+  RESERVED_BANK_IDS,
+  bankIdProblem,
+  handoutFiles,
+  isReservedBankId,
+  splitHandout,
+  validateHandout,
+  validateHandoutBanks,
+} from '../src/index.ts';
 
 const decks = {
   title: '題庫',
@@ -66,7 +78,7 @@ const messages = (issues: { message: string }[]) => issues.map((i) => i.message)
 
 describe('validateHandout', () => {
   it('一致的三個檔案沒有 issue；splitHandout 分出收錄與審核', () => {
-    expect(validateHandout(decks, ids, bank)).toEqual([]);
+    expect(validateHandout(decks, ids, bank, 'midterm')).toEqual([]);
     const { included, review } = splitHandout(decks as never, bank as never);
     expect(included.map((q) => q.id)).toEqual(['hq_aaaaaaa1', 'hq_aaaaaaa2']);
     expect(review.map((q) => q.id)).toEqual(['hq_aaaaaaa2', 'hq_aaaaaaa3']);
@@ -74,29 +86,29 @@ describe('validateHandout', () => {
 
   it('形狀錯誤：少欄位、字母不對、ID 格式', () => {
     const bad = { ...bank, questions: [{ ...bank.questions[0], id: 'q_aaaaaaa1', options: bank.questions[0]!.options.slice(0, 2) }] };
-    const issues = validateHandout(decks, ids, bad);
+    const issues = validateHandout(decks, ids, bad, 'midterm');
     expect(issues.length).toBeGreaterThan(0);
-    expect(issues.every((i) => i.file === 'content/handout/midterm.json')).toBe(true);
+    expect(issues.every((i) => i.file === 'content/handout/midterm/questions.json')).toBe(true);
   });
 
   it('交叉檢查：段落重疊、不在範圍、ID 對照不一致、不收沒原因、答案不同沒相關題、exclusions 指到不是題目的投影片', () => {
     const overlapping = { ...decks, decks: [{ ...decks.decks[0], sections: [decks.decks[0]!.sections[0], { id: 'd1s2', title: '段二', slides: [5, 9] }] }] };
-    expect(messages(validateHandout(overlapping, ids, bank))).toContainEqual(expect.stringContaining('重疊'));
+    expect(messages(validateHandout(overlapping, ids, bank, 'midterm'))).toContainEqual(expect.stringContaining('重疊'));
     const outside = { ...bank, questions: [{ ...bank.questions[0], slide: 1 }, ...bank.questions.slice(1)] };
-    expect(messages(validateHandout(decks, { ...ids, 'd1:1': 'hq_aaaaaaa1' }, outside))).toContainEqual(expect.stringContaining('不在 d1 任何一段'));
-    expect(messages(validateHandout(decks, { ...ids, 'd1:3': 'hq_zzzzzzz9' }, bank))).toContainEqual(expect.stringContaining('ids.json 的 d1:3'));
+    expect(messages(validateHandout(decks, { ...ids, 'd1:1': 'hq_aaaaaaa1' }, outside, 'midterm'))).toContainEqual(expect.stringContaining('不在 d1 任何一段'));
+    expect(messages(validateHandout(decks, { ...ids, 'd1:3': 'hq_zzzzzzz9' }, bank, 'midterm'))).toContainEqual(expect.stringContaining('ids.json 的 d1:3'));
     const noReason = { ...bank, questions: [{ ...bank.questions[2], exclusion: undefined }] };
-    expect(messages(validateHandout(decks, ids, { ...noReason, questions: [...bank.questions.slice(0, 2), noReason.questions[0]] }))).toContainEqual(
+    expect(messages(validateHandout(decks, ids, { ...noReason, questions: [...bank.questions.slice(0, 2), noReason.questions[0]] }, 'midterm'))).toContainEqual(
       expect.stringContaining('不收的題要有'),
     );
     const conflict = { ...bank.questions[2], exclusion: { reason: 'conflicting_answer', note: 'x', related: [] } };
-    expect(messages(validateHandout(decks, ids, { ...bank, questions: [...bank.questions.slice(0, 2), conflict] }))).toContainEqual(
+    expect(messages(validateHandout(decks, ids, { ...bank, questions: [...bank.questions.slice(0, 2), conflict] }, 'midterm'))).toContainEqual(
       expect.stringContaining('指向另一題'),
     );
     const badEx = { ...decks, exclusions: [{ deck: 'd1', slide: 4, reason: 'check', note: 'x' }] };
-    expect(messages(validateHandout(badEx, ids, bank))).toContainEqual(expect.stringContaining('不是題目'));
+    expect(messages(validateHandout(badEx, ids, bank, 'midterm'))).toContainEqual(expect.stringContaining('不是題目'));
     const includedButIssue = { ...bank.questions[2], status: 'included' };
-    expect(messages(validateHandout(decks, ids, { ...bank, questions: [...bank.questions.slice(0, 2), includedButIssue] }))).toContainEqual(
+    expect(messages(validateHandout(decks, ids, { ...bank, questions: [...bank.questions.slice(0, 2), includedButIssue] }, 'midterm'))).toContainEqual(
       expect.stringContaining('不能收錄'),
     );
   });
@@ -147,44 +159,202 @@ describe('CSV 講義（2026-11-08）', () => {
   const csvBank = { ...bank, questions: [...bank.questions, csvQ, tf] };
 
   it('五個選項、兩個選項、空情境、雜湊鍵都通過；splitHandout 依講義順序再列號', () => {
-    expect(validateHandout(both, csvIds, csvBank)).toEqual([]);
+    expect(validateHandout(both, csvIds, csvBank, 'midterm')).toEqual([]);
     const { included } = splitHandout(both as never, csvBank as never);
     expect(included.map((q) => q.id)).toEqual(['hq_aaaaaaa1', 'hq_aaaaaaa2', 'hq_aaaaaaa4', 'hq_aaaaaaa5']);
   });
 
   it('CSV 講義的段不能有投影片範圍、title 不能重複；pptx 講義的段一定要有範圍；檔名要對上來源', () => {
     const withSlides = { ...both, decks: [decks.decks[0], { ...csvDeck, sections: [{ id: 'd4s1', title: '財務結構', slides: [1, 2] }, csvDeck.sections[1]] }] };
-    expect(messages(validateHandout(withSlides, csvIds, csvBank))).toContainEqual(expect.stringContaining('沒有投影片範圍'));
+    expect(messages(validateHandout(withSlides, csvIds, csvBank, 'midterm'))).toContainEqual(expect.stringContaining('沒有投影片範圍'));
     const dupTitle = { ...both, decks: [decks.decks[0], { ...csvDeck, sections: [csvDeck.sections[0], { id: 'd4s2', title: '財務結構' }] }] };
-    expect(messages(validateHandout(dupTitle, csvIds, csvBank))).toContainEqual(expect.stringContaining('重複'));
+    expect(messages(validateHandout(dupTitle, csvIds, csvBank, 'midterm'))).toContainEqual(expect.stringContaining('重複'));
     const pptxNoSlides = { ...decks, decks: [{ ...decks.decks[0], sections: [{ id: 'd1s1', title: '段一' }] }] };
-    expect(messages(validateHandout(pptxNoSlides, ids, bank))).toContainEqual(expect.stringContaining('要有投影片範圍'));
+    expect(messages(validateHandout(pptxNoSlides, ids, bank, 'midterm'))).toContainEqual(expect.stringContaining('要有投影片範圍'));
     const wrongFile = { ...both, decks: [decks.decks[0], { ...csvDeck, file: 'teacher.pptx' }] };
-    expect(messages(validateHandout(wrongFile, csvIds, csvBank))).toContainEqual(expect.stringContaining('.csv 結尾'));
+    expect(messages(validateHandout(wrongFile, csvIds, csvBank, 'midterm'))).toContainEqual(expect.stringContaining('.csv 結尾'));
   });
 
   it('CSV 的題要有 key 且對得上 ids.json；段要存在；pptx 的題不能有 key、情境不能空；ids 的鍵形式要對來源', () => {
     const noKey = { ...csvBank, questions: [...bank.questions, { ...csvQ, key: undefined }, tf] };
-    expect(messages(validateHandout(both, csvIds, noKey))).toContainEqual(expect.stringContaining('要有 key'));
-    expect(messages(validateHandout(both, { ...csvIds, 'd4:kaaaaaaaaaaaa': 'hq_zzzzzzz9' }, csvBank))).toContainEqual(
+    expect(messages(validateHandout(both, csvIds, noKey, 'midterm'))).toContainEqual(expect.stringContaining('要有 key'));
+    expect(messages(validateHandout(both, { ...csvIds, 'd4:kaaaaaaaaaaaa': 'hq_zzzzzzz9' }, csvBank, 'midterm'))).toContainEqual(
       expect.stringContaining('ids.json 的 d4:kaaaaaaaaaaaa'),
     );
     const badSection = { ...csvBank, questions: [...bank.questions, { ...csvQ, section: 'd4s9' }, tf] };
-    expect(messages(validateHandout(both, csvIds, badSection))).toContainEqual(expect.stringContaining('段 d4s9 不在'));
+    expect(messages(validateHandout(both, csvIds, badSection, 'midterm'))).toContainEqual(expect.stringContaining('段 d4s9 不在'));
     const pptxWithKey = { ...bank, questions: [{ ...bank.questions[0], key: 'kaaaaaaaaaaaa' }, ...bank.questions.slice(1)] };
-    expect(messages(validateHandout(decks, ids, pptxWithKey))).toContainEqual(expect.stringContaining('沒有 key'));
+    expect(messages(validateHandout(decks, ids, pptxWithKey, 'midterm'))).toContainEqual(expect.stringContaining('沒有 key'));
     const emptyScenario = { ...bank, questions: [{ ...bank.questions[0], scenario: '' }, ...bank.questions.slice(1)] };
-    expect(messages(validateHandout(decks, ids, emptyScenario))).toContainEqual(expect.stringContaining('一定有情境'));
-    expect(messages(validateHandout(both, { ...csvIds, 'd4:9': 'hq_aaaaaaa6' }, csvBank))).toContainEqual(expect.stringContaining('d4:k<雜湊>'));
-    expect(messages(validateHandout(both, { ...csvIds, 'd1:kaaaaaaaaaaaa': 'hq_aaaaaaa7' }, csvBank))).toContainEqual(expect.stringContaining('<投影片號>'));
+    expect(messages(validateHandout(decks, ids, emptyScenario, 'midterm'))).toContainEqual(expect.stringContaining('一定有情境'));
+    expect(messages(validateHandout(both, { ...csvIds, 'd4:9': 'hq_aaaaaaa6' }, csvBank, 'midterm'))).toContainEqual(expect.stringContaining('d4:k<雜湊>'));
+    expect(messages(validateHandout(both, { ...csvIds, 'd1:kaaaaaaaaaaaa': 'hq_aaaaaaa7' }, csvBank, 'midterm'))).toContainEqual(
+      expect.stringContaining('<投影片號>'),
+    );
   });
 
   it('exclusions 不能指到 CSV 講義；選項超過五個或字母不對被擋', () => {
     const ex = { ...both, exclusions: [...decks.exclusions, { deck: 'd4', slide: 3, reason: 'check', note: 'x' }] };
-    expect(messages(validateHandout(ex, csvIds, csvBank))).toContainEqual(expect.stringContaining('不支援 exclusions'));
+    expect(messages(validateHandout(ex, csvIds, csvBank, 'midterm'))).toContainEqual(expect.stringContaining('不支援 exclusions'));
     const six = { ...csvBank, questions: [...bank.questions, { ...csvQ, options: [...five, { letter: 'F', text: '六' }] }, tf] };
-    expect(validateHandout(both, csvIds, six).some((i) => i.path.includes('options'))).toBe(true);
+    expect(validateHandout(both, csvIds, six, 'midterm').some((i) => i.path.includes('options'))).toBe(true);
     const wrongLetter = { ...csvBank, questions: [...bank.questions, { ...csvQ, options: [five[0], five[2]], answer: ['A'] }, tf] };
-    expect(messages(validateHandout(both, csvIds, wrongLetter))).toContainEqual(expect.stringContaining('應該是 B'));
+    expect(messages(validateHandout(both, csvIds, wrongLetter, 'midterm'))).toContainEqual(expect.stringContaining('應該是 B'));
+  });
+});
+
+describe('多題庫（2026-11-29）', () => {
+  it('題庫 ID 規則與保留字：小寫字母開頭、只含小寫字母與數字；/exam/ 底下的字與講義、段的 ID 形式不能用', () => {
+    for (const id of ['midterm', 'final', 'quiz2']) {
+      expect(bankIdProblem(id)).toBeNull();
+      expect(HandoutBankId.safeParse(id).success).toBe(true);
+    }
+    for (const id of ['Final', '2026', 'mid-term', 'mid_term', '', 'final/']) expect(bankIdProblem(id)).toContain('小寫字母開頭');
+    for (const id of [...RESERVED_BANK_IDS, 'd1', 'd12', 'd2s3', 'd10s11']) {
+      expect(isReservedBankId(id)).toBe(true);
+      expect(bankIdProblem(id)).toContain('保留字');
+      expect(HandoutBankId.safeParse(id).success).toBe(false);
+    }
+    for (const id of ['d0', 'd01', 'd1s0', 'dd1', 'd1s', 'all2']) expect(isReservedBankId(id)).toBe(false);
+    expect(HandoutBanks.safeParse({ banks: ['midterm', 'final'] }).success).toBe(true);
+    expect(HandoutBanks.safeParse({ banks: [] }).success).toBe(false);
+    expect(HandoutBanks.safeParse({ banks: ['mock'] }).success).toBe(false);
+    expect(HandoutBanks.safeParse({ banks: ['midterm'], extra: 1 }).success).toBe(false);
+  });
+
+  it('issue 的 file 路徑帶題庫 ID；questions.json 的 id 要等於資料夾', () => {
+    expect(handoutFiles('final')).toEqual({
+      decks: 'content/handout/final/decks.json',
+      ids: 'content/handout/final/ids.json',
+      bank: 'content/handout/final/questions.json',
+      links: 'content/handout/final/formula-links.json',
+    });
+    const finalBank = { ...bank, id: 'final' };
+    expect(validateHandout(decks, ids, finalBank, 'final')).toEqual([]);
+    const issues = validateHandout(decks, ids, bank, 'final');
+    expect(issues).toEqual([expect.objectContaining({ file: 'content/handout/final/questions.json', path: 'id', message: expect.stringContaining('final') })]);
+    const badDecks = validateHandout({ ...decks, title: '' }, ids, finalBank, 'final');
+    expect(badDecks[0]!.file).toBe('content/handout/final/decks.json');
+    const badIds = validateHandout(decks, { ...ids, 'x:1': 'hq_aaaaaaa9' }, finalBank, 'final');
+    expect(badIds[0]!.file).toBe('content/handout/final/ids.json');
+  });
+
+  it('六種原因的規則表齊全', () => {
+    expect(HANDOUT_EXCLUSION_REASONS).toEqual(['conflicting_answer', 'explanation_issue', 'check', 'disputed', 'ratio', 'other_type']);
+    expect(Object.keys(HANDOUT_EXCLUSION_RULES).sort()).toEqual([...HANDOUT_EXCLUSION_REASONS].sort());
+    expect(HANDOUT_EXCLUSION_RULES).toEqual({
+      conflicting_answer: { included: false, review: true, noteRequired: true },
+      explanation_issue: { included: false, review: true, noteRequired: true },
+      check: { included: true, review: true, noteRequired: true },
+      disputed: { included: false, review: true, noteRequired: true },
+      ratio: { included: false, review: true, noteRequired: false },
+      other_type: { included: false, review: true, noteRequired: false },
+    });
+  });
+
+  const q3 = bank.questions[2]!;
+  const withReason = (reason: string, note: string | undefined, status: 'included' | 'excluded') => ({
+    ...bank,
+    questions: [...bank.questions.slice(0, 2), { ...q3, status, exclusion: { reason, ...(note ? { note } : {}), related: [] } }],
+  });
+  // conflicting_answer 另外要 related，單獨測
+  const plainReasons = HANDOUT_EXCLUSION_REASONS.filter((r) => r !== 'conflicting_answer').map((r) => [r, HANDOUT_EXCLUSION_RULES[r]] as const);
+  it.each(plainReasons)('原因 %s 依規則表決定收不收、問老師頁列不列', (reason, rule) => {
+    const status = rule.included ? 'included' : 'excluded';
+    expect(validateHandout(decks, ids, withReason(reason, '說明。', status), 'midterm')).toEqual([]);
+    const flipped = messages(validateHandout(decks, ids, withReason(reason, '說明。', rule.included ? 'excluded' : 'included'), 'midterm'));
+    const expected = rule.included ? '不收的題要有' : '不能收錄';
+    expect(flipped.filter((m) => m.includes(expected))).toHaveLength(1);
+    const { review } = splitHandout(decks as never, withReason(reason, '說明。', status) as never);
+    expect(review.some((q) => q.id === q3.id)).toBe(rule.review);
+  });
+  it.each(plainReasons.filter(([, rule]) => rule.noteRequired))('原因 %s 的 note 必填（題目與 decks.json 的 exclusions 都是）', (reason, rule) => {
+    const status = rule.included ? 'included' : 'excluded';
+    const noNote = validateHandout(decks, ids, withReason(reason, undefined, status), 'midterm');
+    expect(noNote).toEqual([expect.objectContaining({ path: 'questions.2.exclusion.note', message: expect.stringContaining('要有 note') })]);
+    const entry = { ...decks, exclusions: [{ deck: 'd1', slide: 8, reason }] };
+    expect(validateHandout(entry, ids, withReason(reason, undefined, status), 'midterm').map((i) => i.path)).toContain('exclusions.0.note');
+  });
+  it.each(plainReasons.filter(([, rule]) => !rule.noteRequired))('原因 %s 的 note 可以省略', (reason, rule) => {
+    const status = rule.included ? 'included' : 'excluded';
+    expect(validateHandout(decks, ids, withReason(reason, undefined, status), 'midterm')).toEqual([]);
+    const entry = { ...decks, exclusions: [{ deck: 'd1', slide: 8, reason }] };
+    expect(validateHandout(entry, ids, withReason(reason, undefined, status), 'midterm')).toEqual([]);
+  });
+  it('conflicting_answer 還要指向另一題；不認識的原因被擋', () => {
+    const conflict = validateHandout(decks, ids, withReason('conflicting_answer', '說明。', 'excluded'), 'midterm');
+    expect(messages(conflict)).toEqual([expect.stringContaining('指向另一題')]);
+    expect(messages(validateHandout(decks, ids, withReason('nonsense', '說明。', 'excluded'), 'midterm')).length).toBeGreaterThan(0);
+  });
+
+  it('keep：不重複、要是題目投影片、CSV 講義不能有、和 exclusions 重疊時原因只能是 check', () => {
+    const withKeep = (keep: number[]) => ({ ...decks, decks: [{ ...decks.decks[0]!, keep }] });
+    expect(validateHandout(withKeep([3, 7]), ids, bank, 'midterm')).toEqual([]);
+    expect(messages(validateHandout(withKeep([3, 3]), ids, bank, 'midterm'))).toContainEqual(expect.stringContaining('重複的投影片'));
+    expect(messages(validateHandout(withKeep([4]), ids, bank, 'midterm'))).toContainEqual(expect.stringContaining('d1 第 4 張不是題目'));
+    expect(validateHandout(withKeep([7]), ids, bank, 'midterm')).toEqual([]);
+    const keep8 = { ...withKeep([8]), exclusions: [...decks.exclusions, { deck: 'd1', slide: 8, reason: 'explanation_issue', note: '解析有錯字。' }] };
+    expect(messages(validateHandout(keep8, ids, bank, 'midterm'))).toContainEqual(expect.stringContaining('原因只能是 check'));
+    const csvDeck = { id: 'd4', order: 4, code: 'c', title: 'CSV', file: 't.csv', source: 'csv', sections: [{ id: 'd4s1', title: '段' }], keep: [1] };
+    expect(messages(validateHandout({ ...decks, decks: [...decks.decks, csvDeck] }, ids, bank, 'midterm'))).toContainEqual(
+      expect.stringContaining('不支援 keep'),
+    );
+    expect(validateHandout(withKeep([]), ids, bank, 'midterm')).toEqual([]);
+  });
+
+  it('defaultReason：只能是不收的原因；pptx 講義不在 keep、沒個別排除的題一律套它（不需要 note），答案衝突的題例外', () => {
+    const q1 = bank.questions[0]!;
+    const q3 = bank.questions[2]!;
+    expect(messages(validateHandout({ ...decks, defaultReason: 'check' }, ids, bank, 'midterm'))).toContainEqual(expect.stringContaining('不能是 check'));
+    // 第 8 張個別排除（explanation_issue）、第 7 張在 keep 且 check
+    const exclusions = [...decks.exclusions, { deck: 'd1', slide: 8, reason: 'explanation_issue', note: '解析有錯字。' }];
+    const withDefault = { ...decks, exclusions, defaultReason: 'ratio', decks: [{ ...decks.decks[0]!, keep: [7] }] };
+    // 第 3 張沒在 keep、沒個別排除，卻還是收錄
+    expect(messages(validateHandout(withDefault, ids, bank, 'midterm'))).toEqual([expect.stringContaining('原因應該是 ratio（現在是 沒有）')]);
+    const applied = { ...bank, questions: [{ ...q1, status: 'excluded', exclusion: { reason: 'ratio', related: [] } }, bank.questions[1], q3] };
+    expect(validateHandout(withDefault, ids, applied, 'midterm')).toEqual([]);
+    const { included, review } = splitHandout(withDefault as never, applied as never);
+    expect(included.map((q) => q.id)).toEqual(['hq_aaaaaaa2']);
+    expect(review.map((q) => q.id)).toEqual(['hq_aaaaaaa1', 'hq_aaaaaaa2', 'hq_aaaaaaa3']);
+    // 套了別的原因（不是 defaultReason）也不行
+    const wrongReason = { ...applied, questions: [{ ...q1, status: 'excluded', exclusion: { reason: 'other_type', related: [] } }, bank.questions[1], q3] };
+    expect(messages(validateHandout(withDefault, ids, wrongReason, 'midterm'))).toEqual([expect.stringContaining('原因應該是 ratio（現在是 other_type）')]);
+    // 答案衝突的題（抽題時自動偵測）仍是 conflicting_answer；第 8 張這裡沒有個別排除
+    const conflictDecks = { ...withDefault, exclusions: decks.exclusions };
+    const conflictPair = {
+      ...applied,
+      questions: [
+        { ...q1, status: 'excluded', exclusion: { reason: 'conflicting_answer', note: '兩份講義答案不同。', related: ['hq_aaaaaaa3'] } },
+        bank.questions[1],
+        { ...q3, exclusion: { reason: 'conflicting_answer', note: '兩份講義答案不同。', related: ['hq_aaaaaaa1'] } },
+      ],
+    };
+    expect(validateHandout(conflictDecks, ids, conflictPair, 'midterm')).toEqual([]);
+    // 在 keep 裡的題照常收
+    const keepAll = { ...withDefault, decks: [{ ...decks.decks[0]!, keep: [3, 7] }] };
+    expect(validateHandout(keepAll, ids, bank, 'midterm')).toEqual([]);
+  });
+
+  it('validateHandoutBanks：題庫 ID 不重複且合規則；hq_ ID 跨題庫不能重複', () => {
+    expect(
+      validateHandoutBanks([
+        { id: 'midterm', ids },
+        { id: 'final', ids: { 'd1:3': 'hq_bbbbbbb1' } },
+      ]),
+    ).toEqual([]);
+    const dupBank = validateHandoutBanks([
+      { id: 'midterm', ids },
+      { id: 'midterm', ids: {} },
+    ]);
+    expect(dupBank).toEqual([expect.objectContaining({ file: 'content/handout/banks.json', path: 'banks.1', message: expect.stringContaining('重複') })]);
+    const dupId = validateHandoutBanks([
+      { id: 'midterm', ids },
+      { id: 'final', ids: { 'd1:9': 'hq_aaaaaaa1' } },
+    ]);
+    expect(dupId).toEqual([
+      expect.objectContaining({ file: 'content/handout/final/ids.json', path: 'd1:9', rule: 'handout.banks', message: expect.stringContaining('midterm') }),
+    ]);
+    expect(messages(validateHandoutBanks([{ id: 'mock', ids: {} }]))).toContainEqual(expect.stringContaining('保留字'));
+    expect(messages(validateHandoutBanks([{ id: 'Final', ids: {} }]))).toContainEqual(expect.stringContaining('小寫字母開頭'));
   });
 });

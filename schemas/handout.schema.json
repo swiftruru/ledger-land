@@ -5,7 +5,7 @@
   "properties": {
     "id": {
       "type": "string",
-      "const": "midterm"
+      "pattern": "^[a-z][a-z0-9]*$"
     },
     "rev": {
       "type": "integer",
@@ -105,7 +105,10 @@
                 "enum": [
                   "conflicting_answer",
                   "explanation_issue",
-                  "check"
+                  "check",
+                  "disputed",
+                  "ratio",
+                  "other_type"
                 ]
               },
               "note": {

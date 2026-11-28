@@ -153,7 +153,7 @@ describe('講義對照檔', () => {
     ],
   };
   it('一致時沒有問題；解析後出處依講義排序去重、題目換成 hq_ ID', () => {
-    expect(validateFormulaLinks(good, decks, ids, bank, formulaIds)).toEqual([]);
+    expect(validateFormulaLinks(good, decks, ids, bank, formulaIds, 'midterm')).toEqual([]);
     expect(resolveFormulaLinks(FormulaLinks.parse(good), decks, ids, bank)).toEqual([
       {
         formula: 'fm_t3st0001',
@@ -184,7 +184,7 @@ describe('講義對照檔', () => {
         { formula: 'fm_t3st0001', sources: [{ deck: 'd1', slides: [1] }], questions: { formula: [], numeric: [], concept: [] } },
       ],
     };
-    const text = validateFormulaLinks(bad, decks, ids, bank, formulaIds)
+    const text = validateFormulaLinks(bad, decks, ids, bank, formulaIds, 'midterm')
       .map((i) => `${i.path}: ${i.message}`)
       .join('\n');
     expect(text).toContain('links.0.formula: 公式 fm_n0n3x1st 不存在');
