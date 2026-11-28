@@ -39,13 +39,13 @@ try {
   /* 還沒有 commit */
 }
 const includeDrafts = process.env.LL_INCLUDE_DRAFTS === '1';
-// 講義題庫（08 的講義題庫一節）：獨立的檔案與檢查，有錯就不產快照
+// 講義題庫（08 的講義題庫一節）：獨立的檔案與檢查（可以有好幾個題庫），有錯就不產快照
 const handout = loadHandout({ formulaIds: new Set(parsed.formulas.map((f) => f.data.id)) });
 if (handout.issues.length) {
   for (const i of handout.issues) fail(`content:build：${i.file} ${i.path}：${i.rule ? `${i.rule}：` : ''}${i.message}`);
   process.exit(1);
 }
-const { manifest, files, counts } = buildSnapshot(parsed, acct.compiled, lock, { gitCommit, includeDrafts, handout: handout.handout });
+const { manifest, files, counts } = buildSnapshot(parsed, acct.compiled, lock, { gitCommit, includeDrafts, handouts: handout.handouts });
 
 rmSync(outRoot, { recursive: true, force: true });
 for (const [rel, text] of files) {
@@ -57,5 +57,5 @@ writeFileSync(join(outRoot, 'content-manifest.json'), JSON.stringify(manifest, n
 if (includeDrafts) console.log('content:build：LL_INCLUDE_DRAFTS=1，快照含草稿（只給本機開發與 E2E；manifest 標 includesDrafts）');
 console.log(
   `content:build：contentVersion ${manifest.contentVersion}，${counts.chapters} 章、${counts.objectives} 個學習目標、${counts.levels} 個關卡、${counts.questions} 個題目、${counts.terms} 個名詞、${counts.formulas} 條公式` +
-    `${manifest.handouts ? `、講義題庫 ${manifest.handouts[0].questionCount} 題（審核 ${manifest.handouts[0].review.excluded + manifest.handouts[0].review.check} 題）` : ''}，輸出到 apps/web/public/content/`,
+    `${(manifest.handouts ?? []).map((h) => `、講義題庫 ${h.id} ${h.questionCount} 題（審核 ${h.review.excluded + h.review.check} 題）`).join('')}，輸出到 apps/web/public/content/`,
 );

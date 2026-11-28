@@ -1,11 +1,12 @@
-// handout:import（08 的講義題庫一節，2026-11-08）：把老師在 iClass 用的 CSV（ee-class 第 4 版測驗匯入檔）匯進講義題庫 content/handout/midterm.json。
+// handout:import（08 的講義題庫一節，2026-11-08）：把老師在 iClass 用的 CSV（ee-class 第 4 版測驗匯入檔）匯進講義題庫 content/handout/<bank>/questions.json。
 // 只在本機跑（CSV 和 pptx 一樣放在本機的講義資料夾，永不 commit；用 --src 指到那個資料夾）。
 //
-//   node tools/handout-import.mjs [--src <資料夾>] [--dry-run] [--no-check]
+//   node tools/handout-import.mjs [--bank <題庫 ID>] [--src <資料夾>] [--dry-run] [--no-check]
 //
-// 讀 decks.json 裡 source 是 csv 的講義，各自對應資料夾裡的一個 CSV；解析在 lib/handout-csv.mjs，配 ID、算 rev、合併在 lib/handout-bank.mjs。
-// pptx 講義的題原樣保留（那是 handout:extract 的事）。任何一列有錯就整個不寫，錯誤報告印成表格並存 .local-reports/handout/import-report.json。
-// 沒有 --dry-run 且寫了檔，最後跑 content:check。
+// --bank：題庫 ID（content/handout/banks.json 裡的一個，預設 midterm；2026-11-29 起可以有好幾個題庫）。
+// 讀 <bank>/decks.json 裡 source 是 csv 的講義，各自對應資料夾裡的一個 CSV；解析在 lib/handout-csv.mjs，配 ID、算 rev、合併在 lib/handout-bank.mjs。
+// pptx 講義的題原樣保留（那是 handout:extract 的事）。任何一列有錯就整個不寫，錯誤報告印成表格並存 .local-reports/handout/<bank>/import-report.json。
+// 新 ID 要避開所有題庫已經用掉的 hq_ ID。沒有 --dry-run 且寫了檔，最後跑 content:check。
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
@@ -13,6 +14,7 @@ import { handoutSourceOf } from '@ledgerland/content-schema';
 import { decodeCsvBuffer, parseCsv } from './lib/csv.mjs';
 import { ROOT, readJson } from './lib/fs.mjs';
 import { assignIds, buildQuestions, diffDeck, mergeBank } from './lib/handout-bank.mjs';
+import { bankArg, bankPaths, loadAllHandoutIds } from './lib/handout-files.mjs';
 import { EE_CLASS_TYPES, csvQuestionKey, parseEeClassCsv } from './lib/handout-csv.mjs';
 import { issue } from './lib/sheet-import.mjs';
 
@@ -24,11 +26,9 @@ const argValue = (name) => {
 const dryRun = args.includes('--dry-run');
 const noCheck = args.includes('--no-check');
 const srcDir = argValue('--src') ?? join(ROOT, 'references/handouts');
-const dir = join(ROOT, 'content/handout');
-const decksPath = join(dir, 'decks.json');
-const idsPath = join(dir, 'ids.json');
-const bankPath = join(dir, 'midterm.json');
-const reportDir = join(ROOT, '.local-reports/handout');
+const bankId = bankArg(args);
+const { decks: decksPath, ids: idsPath, bank: bankPath } = bankPaths(bankId);
+const reportDir = join(ROOT, '.local-reports/handout', bankId);
 
 if (!existsSync(decksPath)) throw new Error(`handout:import：找不到 ${decksPath}`);
 const decks = readJson(decksPath);
@@ -123,10 +123,10 @@ if (issues.length) {
 }
 
 // 組題目（有錯也先組，報告才有差異摘要；但有錯就不寫檔）
-const newKeys = assignIds(records, ids);
+const newKeys = assignIds(records, ids, Math.random, loadAllHandoutIds());
 const questions = buildQuestions(records, ids, previousById, (rec) => rec.sectionId ?? '');
 const rebuilt = new Set(csvDecks.map((d) => d.id));
-const { bank, changed } = mergeBank(previous, decks, rebuilt, questions);
+const { bank, changed } = mergeBank(previous, decks, rebuilt, questions, bankId);
 
 const label = { new: '新增', text: '修改（文字）', answer: '修改（答案）', removed: '移除', unchanged: '無變動' };
 const deckReports = perDeck.map((p) => {
@@ -153,6 +153,7 @@ console.log(`  新產生的 ID：${newKeys.length} 個；題庫 rev ${bank.rev}$
 
 mkdirSync(reportDir, { recursive: true });
 const report = {
+  bank: bankId,
   srcDir,
   dryRun,
   summary: { errors: errors.length, warnings: issues.length - errors.length, newIds: newKeys.length, bankRev: bank.rev, changed },
@@ -167,7 +168,7 @@ const report = {
   })),
 };
 writeFileSync(join(reportDir, 'import-report.json'), JSON.stringify(report, null, 2) + '\n');
-console.log(`報告已存 .local-reports/handout/import-report.json`);
+console.log(`報告已存 .local-reports/handout/${bankId}/import-report.json`);
 
 if (errors.length) {
   console.log(`\nhandout:import：有 ${errors.length} 個錯誤，沒有寫檔。`);
@@ -178,7 +179,7 @@ if (dryRun) {
 } else {
   writeFileSync(bankPath, JSON.stringify(bank, null, 2) + '\n');
   writeFileSync(idsPath, JSON.stringify(Object.fromEntries(Object.entries(ids).sort(([a], [b]) => a.localeCompare(b))), null, 2) + '\n');
-  console.log(`\nhandout:import：已寫入 content/handout/midterm.json 與 ids.json（${questions.length} 題，${csvDecks.length} 份 CSV 講義）。`);
+  console.log(`\nhandout:import：已寫入 content/handout/${bankId}/questions.json 與 ids.json（${questions.length} 題，${csvDecks.length} 份 CSV 講義）。`);
   if (!noCheck) {
     const r = spawnSync(process.execPath, [join(ROOT, 'tools/content-check.mjs')], { cwd: ROOT, stdio: 'inherit' });
     if (r.status !== 0) process.exit(r.status ?? 1);

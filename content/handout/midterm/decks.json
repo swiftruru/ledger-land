@@ -1,5 +1,5 @@
 {
-  "$comment": "講義題庫的設定（08 的講義題庫一節）：三份講義的檔名、各段的投影片範圍（1 起算、依播放順序）、人工排除與請老師確認的題。題目本身由 pnpm handout:extract 從 references/handouts/ 的 pptx 抽成 midterm.json，不要手改 midterm.json。exclusions 的 reason：conflicting_answer（兩份講義答案不同，不收）、explanation_issue（解析有錯字或和公式不合，不收）、check（照收，但請老師確認）；note 是給老師的那一頁會顯示的文字（「我的想法」）：寫我讀到什麼、哪裡沒有把握、想請教什麼，用請教的語氣；收不收由 reason 決定，note 裡不寫「我先不收」「題目照收」。",
+  "$comment": "講義題庫的設定（08 的講義題庫一節）：三份講義的檔名、各段的投影片範圍（1 起算、依播放順序）、人工排除與請老師確認的題。題目本身由 pnpm handout:extract --bank midterm 從講義資料夾的 pptx 抽成同一層的 questions.json，不要手改 questions.json 與 ids.json；題庫清單在上一層的 banks.json。exclusions 的 reason 共六種（規則表在 packages/content-schema 的 handout.ts）：conflicting_answer（兩份講義答案不同，不收）、explanation_issue（解析有錯字或和公式不合，不收）、check（照收，但請老師確認）、disputed（答案有爭議，不收）、ratio（財務指標類，不收，note 可省略）、other_type（非解讀類型，不收，note 可省略）；note 是給老師的那一頁會顯示的文字（「我的想法」）：寫我讀到什麼、哪裡沒有把握、想請教什麼，用請教的語氣；收不收由 reason 決定，note 裡不寫「我先不收」「題目照收」。",
   "title": "期中考講義題庫",
   "decks": [
     {
