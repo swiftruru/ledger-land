@@ -115,9 +115,15 @@ export interface HandoutDeckFile {
   questions: HandoutQuestionSnapshot[];
 }
 
+/** 不收或想請教的原因（tools/lib/handout-review.mjs 與 content/handout/<題庫>/questions.json 的 exclusion.reason）：
+ *  conflicting_answer 兩份講義答案不同、explanation_issue 解析想請教（還沒收）、check 已收錄但想請教、disputed 答案有爭議（還沒收）、
+ *  ratio 財務指標類（老師交代先不收）、other_type 非解讀類型（先不收） */
+export type HandoutReviewReason = 'conflicting_answer' | 'explanation_issue' | 'check' | 'disputed' | 'ratio' | 'other_type';
+
 export interface HandoutReviewQuestion extends HandoutQuestionSnapshot {
   status: 'included' | 'excluded';
-  exclusion: { reason: 'conflicting_answer' | 'explanation_issue' | 'check'; note?: string; related: string[] };
+  /** note 是我寫給老師的想法，依老師交代先不收的題（ratio、other_type）可以沒有 */
+  exclusion: { reason: HandoutReviewReason; note?: string; related: string[] };
 }
 
 export interface HandoutReviewFile {
@@ -473,24 +479,29 @@ export async function loadFormulaDetail(id: string, locale: Locale): Promise<For
   return list.find((f) => f.id === id);
 }
 
-/** 講義題庫（M4c）：manifest.handouts 的第一份（目前只有期中考一份）；沒有講義題庫的快照回 undefined */
-export async function loadHandoutIndex(): Promise<HandoutManifestEntry | undefined> {
+/** 講義題庫（M4c；2026-11-29 起多題庫）：manifest.handouts 依 content/handout/banks.json 的順序列全部題庫（期中考、期末考…）；沒有講義題庫的快照回空陣列 */
+export async function loadHandoutBanks(): Promise<HandoutManifestEntry[]> {
   const m = await loadManifest();
-  return m.handouts?.[0];
+  return m.handouts ?? [];
 }
 
-/** 一份講義收錄的題（只有中文，英文站也讀同一檔）；講義不存在丟 missing */
-export async function loadHandoutDeck(deckId: string): Promise<HandoutDeckFile> {
-  const index = await loadHandoutIndex();
+/** 一個題庫的小索引（講義、段與題目 ID）；題庫 ID 不在 manifest 裡回 undefined */
+export async function loadHandoutIndex(bank: string): Promise<HandoutManifestEntry | undefined> {
+  return (await loadHandoutBanks()).find((h) => h.id === bank);
+}
+
+/** 一份講義收錄的題（只有中文，英文站也讀同一檔）；題庫或講義不存在丟 missing */
+export async function loadHandoutDeck(bank: string, deckId: string): Promise<HandoutDeckFile> {
+  const index = await loadHandoutIndex(bank);
   const deck = index?.decks.find((d) => d.id === deckId);
-  if (!deck) throw new ContentLoadError(`沒有講義 ${deckId} 的題庫`, 'missing');
+  if (!deck) throw new ContentLoadError(`沒有講義 ${bank}/${deckId} 的題庫`, 'missing');
   return cached<HandoutDeckFile>(deck.file);
 }
 
-/** 老師審核頁的題（不收的與請老師確認的，含原因） */
-export async function loadHandoutReview(): Promise<HandoutReviewFile> {
-  const index = await loadHandoutIndex();
-  if (!index) throw new ContentLoadError('沒有講義題庫', 'missing');
+/** 給老師看的題（不收的與請老師確認的，含原因），一個題庫一檔 */
+export async function loadHandoutReview(bank: string): Promise<HandoutReviewFile> {
+  const index = await loadHandoutIndex(bank);
+  if (!index) throw new ContentLoadError(`沒有題庫 ${bank}`, 'missing');
   return cached<HandoutReviewFile>(index.review.file);
 }
 

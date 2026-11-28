@@ -1,12 +1,15 @@
-// 期中考苦練首頁（M4c，02 第 1.1 節）：只收陳老師三份講義的練習題，題目與答案照講義。只讀 manifest.handouts 的小索引與這台裝置的紀錄（features/exam/db.ts），
-// 不載題庫本身，但畫好後會請 Service Worker 把三份講義檔抓進快取（features/exam/prefetch.ts）。整體進度（練過、熟練、答對率）、入口（依講義順序、隨機抽 N 題、只練錯過的、只練不熟的）、
-// 選項順序的開關、三份講義各一張卡與各段的入口。熟練 = 連續答對兩次（features/exam/stats.ts）。
+// 題庫首頁（M4c，02 第 1.1 節；2026-11-29 起是 /exam/<題庫>/，期中考 midterm 與期末考 final 各一個，介面與邏輯一模一樣，只差題庫）：
+// 只收陳老師講義的練習題，題目與答案照講義。只讀 manifest.handouts 裡這個題庫的小索引與這台裝置的紀錄（features/exam/db.ts，用題庫的題目 ID 過濾），
+// 不載題庫本身，但畫好後會請 Service Worker 把這個題庫的講義檔抓進快取（features/exam/prefetch.ts）。整體進度（練過、熟練、答對率）、入口（依講義順序、隨機抽 N 題、只練錯過的、只練不熟的）、
+// 選項順序的開關、每份講義一張卡與各段的入口。熟練 = 連續答對兩次（features/exam/stats.ts）。
+// :bank 是舊題組 ID（/exam/d1/、/exam/all/、/exam/formula:fm_…/，2026-11-29 之前的網址）時轉到 /exam/midterm/<題組>/；不是題庫就是「沒有這個題庫」。
 // 版面（2026-11-06）：三張步驟卡，先讀題（背題瀏覽，主要按鈕直接進閱讀頁）、再自己練（作答）、最後模擬考；
 // 其中一張掛「建議」的標籤、主要按鈕用實心的（features/exam/steps.ts）。很多人還沒看過題目，所以讀題排第一。
 // 每張步驟卡最下面是這一步的兩枚苦練徽章（features/badges/exam.ts）；打開這一頁時判定一次全部並補發。
 // 紀錄存在這台裝置，每題的累計會跟著備份走（06 第 4.6 節；features/exam/backup.ts）；英文站的介面是英文，題目仍是中文。
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useEffect, useMemo, useState } from 'react';
+import { Navigate } from 'react-router';
 import { formatNumber, formatPercent, localePath } from '@ledgerland/i18n';
 import {
   ArrowRightIcon,
@@ -19,6 +22,7 @@ import {
   CardsIcon,
   Disclosure,
   ErrorState,
+  HouseIcon,
   NavList,
   NavRow,
   PlayIcon,
@@ -36,6 +40,8 @@ import { EXAM_BADGES, type ExamBadgeKey } from '../features/badges/exam.ts';
 import { ExamBadgeArt } from '../features/badges/ExamBadgeArt.tsx';
 import { ExamBadgeToast } from '../features/badges/ExamBadgeToast.tsx';
 import { useExamBadgeText } from '../features/badges/exam-text.ts';
+import { bankPath, bankStates, MIDTERM_BANK, runKey } from '../features/exam/bank.ts';
+import { useBankText } from '../features/exam/bank-text.ts';
 import { getExamDb, type QuestionState } from '../features/exam/db.ts';
 import { scheduleHandoutPrefetch } from '../features/exam/prefetch.ts';
 import { COUNT_OPTIONS, DEFAULT_RANDOM_COUNT, type CountOption } from '../features/exam/options.ts';
@@ -46,19 +52,26 @@ import { answerOf, isFinished, isMock, MOCK_KEY, summarise, type ExamRun } from 
 import { allQuestionIds } from '../features/exam/sets.ts';
 import { stageOf, statsOf, unsureIdsOf, wrongStatsOf } from '../features/exam/stats.ts';
 import { recommendedStep, type ExamStep } from '../features/exam/steps.ts';
+import { useExamBank } from '../features/exam/useExamBank.ts';
 import { loadHandoutIndex, type HandoutManifestEntry } from '../lib/content.ts';
 import { usePageReady } from '../lib/page-ready.tsx';
-import { useLocale } from '../lib/useLocale.ts';
 import '../styles/exam.css';
 
 type IndexState = { kind: 'loading' } | { kind: 'error' } | { kind: 'none' } | { kind: 'ok'; index: HandoutManifestEntry };
 
 export default function Exam() {
+  const { bank, locale, legacySetId, search } = useExamBank();
+  // 舊網址：/exam/d1/?order=random 這種，:bank 其實是題組 ID，轉到期中考底下（查詢字串照帶）
+  if (legacySetId !== null) return <Navigate replace to={localePath(locale, bankPath(MIDTERM_BANK, `/${legacySetId}/`)) + search} />;
+  // 換題庫時整頁重來（狀態都是這個題庫的）
+  return <BankHome key={bank} />;
+}
+
+function BankHome() {
   const { t } = useLingui();
-  const locale = useLocale();
-  const href = (p: string) => localePath(locale, p);
+  const { bank, locale, href, site } = useExamBank();
   const [state, setState] = useState<IndexState>({ kind: 'loading' });
-  const [states, setStates] = useState<ReadonlyMap<string, QuestionState> | null>(null);
+  const [allStates, setStates] = useState<ReadonlyMap<string, QuestionState> | null>(null);
   const [resume, setResume] = useState<ExamRun | null | undefined>(undefined);
   /** 背題瀏覽讀過的題（題目 ID）；第 1 步與講義卡用 */
   const [readIds, setReadIds] = useState<ReadonlySet<string> | null>(null);
@@ -74,7 +87,7 @@ export default function Exam() {
 
   useEffect(() => {
     let alive = true;
-    loadHandoutIndex().then(
+    loadHandoutIndex(bank).then(
       (index) => alive && setState(index ? { kind: 'ok', index } : { kind: 'none' }),
       () => alive && setState({ kind: 'error' }),
     );
@@ -89,26 +102,34 @@ export default function Exam() {
         (list) => alive && setReadIds(new Set(list.map((m) => m.questionId))),
         () => alive && setReadIds(new Set()),
       );
-    void db.getRun('all:handout').then(
+    void db.getRun(runKey(bank, 'all:handout')).then(
       (run) => alive && setResume(run && run.finishedAt === undefined && run.index > 0 ? run : null),
       () => alive && setResume(null),
     );
-    void db.getRun(MOCK_KEY).then(
+    void db.getRun(runKey(bank, MOCK_KEY)).then(
       (run) => alive && setMock(run && isMock(run) ? run : null),
       () => alive && setMock(null),
     );
     return () => {
       alive = false;
     };
-  }, []);
+  }, [bank]);
   usePageReady(
-    state.kind !== 'loading' && states !== null && resume !== undefined && readIds !== null && mock !== undefined && (state.kind !== 'ok' || badges !== null),
+    state.kind !== 'loading' &&
+      allStates !== null &&
+      resume !== undefined &&
+      readIds !== null &&
+      mock !== undefined &&
+      (state.kind !== 'ok' || badges !== null),
   );
 
   const index = state.kind === 'ok' ? state.index : null;
-  // 離線保險：頁面畫好後請 Service Worker 把三份講義檔抓進快取，沒練過的講義離線也開得了
+  const text = useBankText(bank, index);
+  // 離線保險：頁面畫好後請 Service Worker 把這個題庫的講義檔抓進快取，沒練過的講義離線也開得了
   useEffect(() => (index ? scheduleHandoutPrefetch(index) : undefined), [index]);
   const all = useMemo(() => (index ? allQuestionIds(index) : []), [index]);
+  // 紀錄是全裝置一份：只看這個題庫的題
+  const states = useMemo(() => (allStates && index ? bankStates(allStates, index) : allStates), [allStates, index]);
   const stats = useMemo(() => statsOf(all, states ?? new Map()), [all, states]);
   // 錯題複習（2026-11-13）：答錯過的題各在哪個階段、今天要練幾題
   const wrongStats = useMemo(() => wrongStatsOf(all, states ?? new Map()), [all, states]);
@@ -120,7 +141,7 @@ export default function Exam() {
     if (!index || !states || !readIds || mock === undefined) return;
     let alive = true;
     const done = mock && isFinished(mock) ? summarise(mock) : null;
-    void awardExamBadges({
+    void awardExamBadges(bank, {
       read: { decks: index.decks.map((d) => d.sections.flatMap((sec) => sec.questionIds)), readIds },
       practice: { total: stats.total, practised: stats.practised, wrong: stats.wrong },
       ...(done ? { mock: { total: done.total, correct: done.correct } } : {}),
@@ -134,15 +155,23 @@ export default function Exam() {
     };
     // 只在資料第一次到齊時判定（之後這一頁的資料不會再變）
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded]);
+  }, [loaded, bank]);
 
   const topBar = (
     <TopBar
-      title={t({ id: 'exam.title', message: '期中考苦練', comment: '苦練區首頁的標題；入口與 Tab 的 also 都用這個名稱' })}
+      title={text.title}
       titleId="ll-exam-title"
-      backHref={href('/play/')}
-      backLabel={t({ id: 'exam.back', message: '回到闖關地圖', comment: '苦練區頁首返回按鈕的可讀名稱（苦練區在 Tab bar 的「闖關」底下）' })}
-      backShortLabel={t({ id: 'exam.back.short', message: '地圖', comment: '苦練區頁首返回按鈕上的短字（必須是「回到闖關地圖」的一部分）' })}
+      backHref={site('/exam/')}
+      backLabel={t({
+        id: 'exam.drills.back',
+        message: '回到考試苦練',
+        comment: '題庫首頁與問老師頁頁首返回按鈕的可讀名稱（回到題庫選擇頁；必須包含短字「苦練」）',
+      })}
+      backShortLabel={t({
+        id: 'exam.drills.back.short',
+        message: '苦練',
+        comment: '回到題庫選擇頁的返回按鈕上的短字（必須是「回到考試苦練」的一部分；英文要是「exam drills」裡的整個字）',
+      })}
     />
   );
   if (state.kind === 'loading' || states === null || readIds === null || mock === undefined || (state.kind === 'ok' && badges === null)) return topBar;
@@ -153,34 +182,46 @@ export default function Exam() {
         <ErrorState
           title={
             state.kind === 'none'
-              ? t({ id: 'exam.none.title', message: '這個版本還沒有講義題庫', comment: '苦練區：快照裡沒有講義題庫時的標題' })
+              ? t({ id: 'exam.bank.missing', message: '沒有這個題庫', comment: '苦練區：網址的題庫 ID 不在 manifest 裡' })
               : t({ id: 'exam.error.title', message: '題庫載入不到', comment: '苦練區：manifest 讀不到時的標題' })
           }
-          description={t({ id: 'exam.error.desc', message: '重新整理再試一次；離線時要先在有網路時開過這一頁。', comment: '苦練區載入失敗的說明' })}
-          onRetry={() => window.location.reload()}
+          description={
+            state.kind === 'none'
+              ? t({ id: 'exam.bank.missing.desc', message: '回到考試苦練看看有哪些題庫。', comment: '苦練區：題庫不存在的說明' })
+              : t({ id: 'exam.error.desc', message: '重新整理再試一次；離線時要先在有網路時開過這一頁。', comment: '苦練區載入失敗的說明' })
+          }
+          {...(state.kind === 'none'
+            ? {
+                action: (
+                  <Button variant="primary" icon={<HouseIcon />} href={site('/exam/')} data-testid="exam-bank-missing-home">
+                    {t({ id: 'exam.drills.title', message: '考試苦練', comment: '題庫選擇頁的標題；首頁與「我的」的入口也用這個名稱' })}
+                  </Button>
+                ),
+              }
+            : { onRetry: () => window.location.reload() })}
         />
       </>
     );
   }
   const n = (x: number) => formatNumber(x, locale);
-  const bank = state.index;
-  const decks = [...bank.decks].sort((a, b) => a.order - b.order);
+  const bankIndex = state.index;
+  const decks = [...bankIndex.decks].sort((a, b) => a.order - b.order);
   const total = all.length;
   const totalText = n(total);
   // 讀題的進度與「接著讀」要去哪一題（這裡沒有載題庫，不比對答案版本，數字以背題瀏覽頁為準）
   const readCount = all.filter((id) => readIds.has(id)).length;
   const readText = n(readCount);
-  const pos = readExamBrowsePos();
-  const lastScope = scopeOf(bank, pos.scope);
-  const inLast = resumeTarget(orderOf(bank, lastScope), lastIn(pos, lastScope), readIds);
+  const pos = readExamBrowsePos(bank);
+  const lastScope = scopeOf(bankIndex, pos.scope);
+  const inLast = resumeTarget(orderOf(bankIndex, lastScope), lastIn(pos, lastScope), readIds);
   // 上次的範圍都讀完了但別份還沒：改看全部
   const readScope = inLast && inLast.kind === 'done' && lastScope !== ALL_SCOPE ? ALL_SCOPE : lastScope;
-  const readTarget = readScope === lastScope ? inLast : resumeTarget(orderOf(bank, ALL_SCOPE), pos.last, readIds);
+  const readTarget = readScope === lastScope ? inLast : resumeTarget(orderOf(bankIndex, ALL_SCOPE), pos.last, readIds);
   const readDeck = decks.find((d) => d.sections.some((sec) => readTarget !== null && sec.questionIds.includes(readTarget.id)));
   const readCode = readDeck?.code ?? '';
   const browseHref = (params: Record<string, string>) => {
     const query = new URLSearchParams(params).toString();
-    return href('/exam/browse/') + (query ? `?${query}` : '');
+    return href('/browse/') + (query ? `?${query}` : '');
   };
   const readGoHref = readTarget && readTarget.kind !== 'done' ? browseHref(browseParams({ scope: readScope, q: readTarget.id })) : browseHref({});
   const step = recommendedStep({ total, read: readCount, practised: stats.practised });
@@ -244,11 +285,7 @@ export default function Exam() {
   return (
     <>
       {topBar}
-      <p className="ll-exam-intro">
-        <Trans id="exam.intro" comment="苦練首頁的一句說明">
-          只收陳老師三份講義的練習題，題目、選項與解答都照講義；範圍以老師公告為準。
-        </Trans>
-      </p>
+      <p className="ll-exam-intro">{text.intro}</p>
       <p className="ll-exam-route" data-testid="exam-route">
         <Trans id="exam.route" comment="苦練首頁：建議的順序，對應下面三張步驟卡">
           建議的順序：先讀題，再自己練，最後模擬考。
@@ -288,7 +325,7 @@ export default function Exam() {
                     comment: '苦練首頁第 1 步的按鈕：回到上次的進度；readCode 是講義編號',
                   })}
           </Button>
-          <Button size="md" icon={<SearchIcon />} href={href('/exam/browse/')} data-testid="exam-more-browse">
+          <Button size="md" icon={<SearchIcon />} href={href('/browse/')} data-testid="exam-more-browse">
             {t({ id: 'exam.step.read.list', message: '題目清單與搜尋', comment: '苦練首頁第 1 步的次要按鈕：背題瀏覽的清單' })}
           </Button>
         </div>
@@ -321,13 +358,7 @@ export default function Exam() {
           </span>
         </div>
         <div className="ll-exam-hero__actions">
-          <Button
-            variant={step === 'practise' ? 'primary' : 'secondary'}
-            size="md"
-            icon={<PlayIcon />}
-            href={href('/exam/all/')}
-            data-testid="exam-start-order"
-          >
+          <Button variant={step === 'practise' ? 'primary' : 'secondary'} size="md" icon={<PlayIcon />} href={href('/all/')} data-testid="exam-start-order">
             {resume
               ? t({
                   id: 'exam.start.resume',
@@ -339,7 +370,7 @@ export default function Exam() {
           <Button
             size="md"
             icon={<RetryIcon />}
-            href={href(randomCount === DEFAULT_RANDOM_COUNT ? '/exam/all/?order=random' : `/exam/all/?order=random&n=${randomCount}`)}
+            href={href(randomCount === DEFAULT_RANDOM_COUNT ? '/all/?order=random' : `/all/?order=random&n=${randomCount}`)}
             data-testid="exam-start-random"
           >
             {randomCount === 'all'
@@ -347,7 +378,7 @@ export default function Exam() {
               : t({ id: 'exam.start.random', message: `隨機抽 ${n(randomCount)} 題`, comment: '次要按鈕：全部題目裡隨機抽幾題；count 已格式化' })}
           </Button>
           {unsureCount > 0 ? (
-            <Button size="md" variant="quiet" icon={<BookIcon />} href={href('/exam/unsure/')} data-testid="exam-start-unsure">
+            <Button size="md" variant="quiet" icon={<BookIcon />} href={href('/unsure/')} data-testid="exam-start-unsure">
               {t({ id: 'exam.start.unsure', message: `只練不熟的（${n(unsureCount)} 題）`, comment: '按鈕：只練練過但還沒連對兩次的題；count 已格式化' })}
             </Button>
           ) : (
@@ -412,7 +443,7 @@ export default function Exam() {
           )}
           <div className="ll-exam-hero__actions">
             {wrongStats.due > 0 ? (
-              <Button size="md" icon={<BookIcon />} href={href('/exam/wrong/')} data-testid="exam-start-wrong">
+              <Button size="md" icon={<BookIcon />} href={href('/wrong/')} data-testid="exam-start-wrong">
                 {t({ id: 'exam.start.wrong', message: `練今天的錯題（${n(wrongStats.due)} 題）`, comment: '按鈕：錯題複習今天要練的題；count 已格式化' })}
               </Button>
             ) : (
@@ -429,13 +460,13 @@ export default function Exam() {
           </div>
         </div>
         <div className="ll-exam-hero__actions">
-          <Button size="sm" variant="quiet" icon={<BookmarkIcon />} iconEnd={<ArrowRightIcon />} href={href('/exam/list/')} data-testid="exam-more-list">
+          <Button size="sm" variant="quiet" icon={<BookmarkIcon />} iconEnd={<ArrowRightIcon />} href={href('/list/')} data-testid="exam-more-list">
             {t({ id: 'exam.step.practise.list', message: '看錯題複習的紀錄', comment: '苦練首頁第 2 步最下面的連結：錯題複習的清單頁' })}
           </Button>
-          <Button size="sm" variant="quiet" icon={<PulseIcon />} iconEnd={<ArrowRightIcon />} href={href('/exam/history/')} data-testid="exam-more-history">
+          <Button size="sm" variant="quiet" icon={<PulseIcon />} iconEnd={<ArrowRightIcon />} href={href('/history/')} data-testid="exam-more-history">
             {t({ id: 'exam.step.practise.history', message: '看練習紀錄', comment: '苦練首頁第 2 步最下面的連結：每天練了幾題的練習紀錄頁' })}
           </Button>
-          <Button size="sm" variant="quiet" icon={<RatioIcon />} iconEnd={<ArrowRightIcon />} href={href('/formulas/')} data-testid="exam-more-formulas">
+          <Button size="sm" variant="quiet" icon={<RatioIcon />} iconEnd={<ArrowRightIcon />} href={site('/formulas/')} data-testid="exam-more-formulas">
             {t({ id: 'exam.step.practise.formulas', message: '查公式', comment: '苦練首頁第 2 步最下面的連結：會計公式總覽（卡住時查比率怎麼算）' })}
           </Button>
         </div>
@@ -480,7 +511,7 @@ export default function Exam() {
           </p>
         )}
         <div className="ll-exam-hero__actions">
-          <Button variant={step === 'mock' ? 'primary' : 'secondary'} size="md" icon={<TimerIcon />} href={href('/exam/mock/')} data-testid="exam-more-mock">
+          <Button variant={step === 'mock' ? 'primary' : 'secondary'} size="md" icon={<TimerIcon />} href={href('/mock/')} data-testid="exam-more-mock">
             {mockDone
               ? t({ id: 'exam.step.mock.result', message: '看成績，或再考一次', comment: '苦練首頁第 3 步的按鈕：上一次已經交卷' })
               : mock
@@ -488,7 +519,7 @@ export default function Exam() {
                 : t({ id: 'exam.step.mock.go', message: '開始模擬考', comment: '苦練首頁第 3 步的按鈕' })}
           </Button>
           {mockOpen > 0 && (
-            <Button size="md" variant="quiet" icon={<BookIcon />} href={href('/exam/wrong/')} data-testid="exam-mock-to-wrong">
+            <Button size="md" variant="quiet" icon={<BookIcon />} href={href('/wrong/')} data-testid="exam-mock-to-wrong">
               {t({ id: 'exam.step.mock.toWrong', message: '到錯題複習訂正', comment: '苦練首頁第 3 步的按鈕：上次模擬考答錯的題還沒熟練，連到錯題複習' })}
             </Button>
           )}
@@ -496,7 +527,7 @@ export default function Exam() {
         {stepBadges('mock')}
       </Card>
 
-      <h2 className="ll-exam-decks">{t({ id: 'exam.decks.title', message: '各份講義', comment: '苦練首頁：三張講義卡上面的標題' })}</h2>
+      <h2 className="ll-exam-decks">{t({ id: 'exam.decks.title', message: '各份講義', comment: '苦練首頁：講義卡上面的標題' })}</h2>
       {decks.map((d) => {
         const ids = d.sections.flatMap((s) => s.questionIds);
         const ds = statsOf(ids, states);
@@ -526,7 +557,7 @@ export default function Exam() {
               <Button size="sm" icon={<CardsIcon />} href={browseHref(browseParams({ scope: d.id }))} data-testid={`exam-deck-read-${d.id}`}>
                 {t({ id: 'exam.deck.read', message: '讀這份講義', comment: '講義卡的按鈕：到背題瀏覽並選好這一份' })}
               </Button>
-              <Button size="sm" icon={<PlayIcon />} href={href(`/exam/${d.id}/`)}>
+              <Button size="sm" icon={<PlayIcon />} href={href(`/${d.id}/`)}>
                 {t({ id: 'exam.deck.practise', message: '練這份講義', comment: '講義卡的按鈕' })}
               </Button>
             </div>
@@ -548,7 +579,7 @@ export default function Exam() {
                           ? t({ id: 'exam.section.untouched', message: `${n(ss.total)} 題`, comment: '段的說明（還沒練）；total 已格式化' })
                           : t({ id: 'exam.section.count', message: `練過 ${n(ss.practised)}／${n(ss.total)} 題`, comment: '段的說明；數字已格式化' })
                       }
-                      href={href(`/exam/${s.id}/`)}
+                      href={href(`/${s.id}/`)}
                       data-testid={`exam-section-${s.id}`}
                     />
                   );
@@ -560,7 +591,7 @@ export default function Exam() {
       })}
 
       <div className="ll-exam-hero__actions">
-        <Button size="sm" variant="quiet" iconEnd={<ArrowRightIcon />} href={href('/me/badges/')} data-testid="exam-badges-link">
+        <Button size="sm" variant="quiet" iconEnd={<ArrowRightIcon />} href={site('/me/badges/')} data-testid="exam-badges-link">
           {t({ id: 'exam.badges.link', message: '看全部徽章', comment: '苦練首頁最下面的連結：到「我的」的徽章頁' })}
         </Button>
       </div>

@@ -33,6 +33,7 @@ import type { HandoutManifestEntry, HandoutQuestionSnapshot } from '../../lib/co
 import { useLocale } from '../../lib/useLocale.ts';
 import { HandoutQuestionReadout } from './HandoutQuestionReadout.tsx';
 import { excerptOf, highlightOf, matchesTerms, type SearchIndex } from './search.ts';
+import { bankPath } from './bank.ts';
 import { ALL_SCOPE, lastIn, orderOf, readCountOf, resumeTarget, visibleIds, type BrowsePos, type ShowFilter } from './reading.ts';
 
 export interface BrowseListProps {
@@ -306,7 +307,12 @@ export function BrowseList({
             <div className="ll-exam-hero__actions">
               {target.kind === 'done' ? (
                 <>
-                  <Button variant="primary" size="md" icon={<PlayIcon />} href={localePath(locale, `/exam/${scopeDeck ? scopeDeck.id : 'all'}/`)}>
+                  <Button
+                    variant="primary"
+                    size="md"
+                    icon={<PlayIcon />}
+                    href={localePath(locale, bankPath(index.id, `/${scopeDeck ? scopeDeck.id : 'all'}/`))}
+                  >
                     {t({ id: 'exam.browse.done.practise', message: '去練習', comment: '背題瀏覽：都讀完之後，去作答練習' })}
                   </Button>
                   <Button size="md" icon={<RetryIcon />} href={hrefOf(scope, 'all', order[0] ?? null)} data-testid="exam-browse-go">

@@ -217,8 +217,12 @@ export default function Me() {
             />
             <NavRow
               icon={<BookIcon />}
-              title={t({ id: 'exam.title', message: '期中考苦練', comment: '苦練區首頁的標題；入口與 Tab 的 also 都用這個名稱' })}
-              description={t({ id: 'me.exam.desc', message: '先讀題、再練習、最後模擬考；題目與答案照講義', comment: '「我的」學習群組苦練列的說明' })}
+              title={t({ id: 'exam.drills.title', message: '考試苦練', comment: '題庫選擇頁的標題；首頁與「我的」的入口也用這個名稱' })}
+              description={t({
+                id: 'me.exam.banks.desc',
+                message: '期中考與期末考講義的練習題，答錯的題會留下來複習',
+                comment: '「我的」學習群組苦練列的說明（2026-11-29 起有兩個題庫）',
+              })}
               href={href('/exam/')}
               data-testid="me-exam-row"
             />

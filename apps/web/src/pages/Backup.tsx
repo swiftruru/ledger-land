@@ -304,8 +304,8 @@ export default function Backup() {
         text: examLeftOut
           ? `${copyText}${t({
               id: 'backup.code.examLeftOut',
-              message: '期中考苦練的紀錄太多，備份碼放不下，這一份沒有包含；要一起帶走請改用備份檔。',
-              comment: '備份碼的長度上限放不下期中考苦練的紀錄時，接在「備份碼已複製」後面的說明',
+              message: '考試苦練的紀錄太多，備份碼放不下，這一份沒有包含；要一起帶走請改用備份檔。',
+              comment: '備份碼的長度上限放不下考試苦練的紀錄時，接在「備份碼已複製」後面的說明',
             })}`
           : copyText,
       });
@@ -825,8 +825,8 @@ export default function Backup() {
           </p>
           {previewExamCount > 0 && (
             <p className="ll-backup__note" data-testid="import-preview-exam">
-              <Trans id="backup.preview.exam" comment="備份預覽：備份裡帶著期中考苦練的紀錄；previewExam 是已格式化的題數，和量詞之間是不換行空白">
-                另外帶著期中考苦練 {previewExam} 題的練習紀錄。
+              <Trans id="backup.preview.exam" comment="備份預覽：備份裡帶著考試苦練的紀錄；previewExam 是已格式化的題數，和量詞之間是不換行空白">
+                另外帶著考試苦練 {previewExam} 題的練習紀錄。
               </Trans>
             </p>
           )}

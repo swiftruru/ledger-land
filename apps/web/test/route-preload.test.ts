@@ -35,6 +35,17 @@ describe('route-preload.json', () => {
     expect(match('/lab/story/story_ywv2dy/')).toBe('src/pages/LabStory.tsx');
     expect(match('/lab/story/story_ywv2dy/st_98tppx/')).toBe('src/pages/LabStep.tsx');
     expect(match('/lab/ratios/')).toBe('src/pages/LabRatios.tsx');
+    // 苦練區（2026-11-29 起有題庫層）：選擇頁、題庫首頁、題庫底下的題組與固定頁；舊網址（沒有題庫那一段）預載轉址後會落到的頁面
+    expect(match('/exam/')).toBe('src/pages/ExamBanks.tsx');
+    expect(match('/exam/midterm/')).toBe('src/pages/Exam.tsx');
+    expect(match('/exam/midterm/d1s1/')).toBe('src/pages/ExamRun.tsx');
+    expect(match('/exam/midterm/formula:fm_0tqaf9qd/')).toBe('src/pages/ExamRun.tsx');
+    expect(match('/exam/all/')).toBe('src/pages/ExamRun.tsx');
+    expect(match('/exam/d2s3/')).toBe('src/pages/ExamRun.tsx');
+    expect(match('/exam/mock/')).toBe('src/pages/ExamMock.tsx');
+    expect(match('/exam/midterm/mock/')).toBe('src/pages/ExamMock.tsx');
+    expect(match('/exam/final/browse/')).toBe('src/pages/ExamBrowse.tsx');
+    expect(match('/exam/teacher/')).toBe('src/pages/ExamTeacher.tsx');
     expect(match('/')).toBeUndefined();
     expect(match('/me/')).toBe('src/pages/Me.tsx');
     expect(match('/level/lv_h2zx7srx/extra/')).toBeUndefined();
@@ -42,12 +53,10 @@ describe('route-preload.json', () => {
 
   it('路由的 catalog 層和 router.tsx 裡 lazyPage 第三個參數一致；catalogLayers 每一層兩個語言都有', () => {
     expect(layerOfPage.size).toBeGreaterThan(5);
-    expect(
-      routes
-        .filter((r) => r.catalog !== undefined)
-        .map((r) => [r.module, r.catalog])
-        .sort(),
-    ).toEqual([...layerOfPage.entries()].sort());
+    // 同一個頁面模組可以有好幾列（苦練區的舊網址與新網址都預載同一頁），所以比對去重後的「模組對層」
+    expect([...new Map(routes.filter((r) => r.catalog !== undefined).map((r) => [r.module, r.catalog] as const)).entries()].sort()).toEqual(
+      [...layerOfPage.entries()].sort(),
+    );
     const layers = (table as { catalogLayers: Record<string, Record<string, string>> }).catalogLayers;
     expect(Object.keys(layers).sort()).toEqual(['lab', 'pages']);
     for (const l of Object.values(layers)) expect(Object.keys(l).sort()).toEqual(['en', 'zh-TW']);

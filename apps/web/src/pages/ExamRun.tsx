@@ -1,4 +1,4 @@
-// 期中考苦練的練習頁（M4c，02 第 1.1 節）：/exam/<setId>/，?order=random 隨機，&n=20|30|50|all 抽幾題（預設 20；第二批）。只抓這個題組要的講義檔；
+// 苦練的練習頁（M4c，02 第 1.1 節）：/exam/<題庫>/<setId>/（2026-11-29 起有題庫層；一輪的鍵與紀錄的過濾見 features/exam/bank.ts），?order=random 隨機，&n=20|30|50|all 抽幾題（預設 20；第二批）。只抓這個題組要的講義檔；
 // 有進行中的一輪就沿用（features/exam/run.ts 的 restoreRun：題庫改版的題作廢重答），沒有就開新的一輪；每一次確認都寫進 ledgerland-exam。
 // 隨機的一輪題數和網址要的不一樣（換了 n）就開新的一輪。題組除了全部、講義、段，還有 wrong（最近答錯的）與 unsure（練過但還沒連對兩次的）。
 // wrong 與 unsure 是會變動的題組（sets.ts 的 isDynamicSet）：每次進來、每次「再練」都依目前的紀錄重新出題，不沿用上一輪（2026-11-13）。
@@ -10,8 +10,10 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
-import { formatNumber, localePath } from '@ledgerland/i18n';
+import { formatNumber } from '@ledgerland/i18n';
 import { Badge, BookIcon, Button, Card, Disclosure, ErrorState, HouseIcon, PlayIcon, RatioIcon, RetryIcon, TextLink, TopBar } from '@ledgerland/web-ui';
+import { bankStates, runKey } from '../features/exam/bank.ts';
+import { useBankText } from '../features/exam/bank-text.ts';
 import { deviceClock } from '../features/exam/day.ts';
 import { getExamDb, nextState, type QuestionState } from '../features/exam/db.ts';
 import { HandoutQuestionCard } from '../features/exam/HandoutQuestionCard.tsx';
@@ -38,14 +40,16 @@ import {
 import { formulaIdOfSet, isDynamicSet, isSetId, resolveSet, type ExamSet } from '../features/exam/sets.ts';
 import { StageNote } from '../features/exam/StageNote.tsx';
 import { picksOf, stageOf, wrongQueueOf, WRONG_ROUND_SIZE } from '../features/exam/stats.ts';
+import { useExamBank } from '../features/exam/useExamBank.ts';
 import { FormulaPills, useFormulasOfQuestions } from '../features/formulas/FormulaPills.tsx';
 import { loadFormulaIndex, loadHandoutDeck, loadHandoutIndex, type HandoutManifestEntry, type HandoutQuestionSnapshot } from '../lib/content.ts';
 import { usePageReady } from '../lib/page-ready.tsx';
-import { useLocale } from '../lib/useLocale.ts';
 import '../styles/exam.css';
 
 type State =
   | { kind: 'loading' }
+  /** nobank：網址的題庫不存在；notfound：題組 ID 不存在 */
+  | { kind: 'nobank' }
   | { kind: 'notfound' }
   /** waiting：錯題複習裡明天再練的題數（今天要練的都練完了） */
   | { kind: 'empty'; set: ExamSet; waiting: number }
@@ -63,15 +67,16 @@ type State =
 
 export default function ExamRun() {
   const { t } = useLingui();
-  const locale = useLocale();
+  const { bank, locale, href, site } = useExamBank();
   const { setId = '' } = useParams();
   const [search] = useSearchParams();
   const order: ExamOrder = search.get('order') === 'random' ? 'random' : 'handout';
   const count = parseCount(search.get('n'), DEFAULT_RANDOM_COUNT);
-  const key = `${setId}:${order}`;
+  // runs store 的鍵：期中考照舊是 <題組>:<順序>，其他題庫加前綴
+  const key = runKey(bank, `${setId}:${order}`);
   // 錯題複習的 ?all=1：連今天已經升不上去（明天再練）的題也一起練
   const everything = setId === 'wrong' && search.get('all') === '1';
-  const href = (p: string) => localePath(locale, p);
+  const text = useBankText(bank);
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [states, setStates] = useState<Map<string, QuestionState>>(new Map());
   const [freshConfirm, setFreshConfirm] = useState<string | null>(null);
@@ -83,10 +88,12 @@ export default function ExamRun() {
     let alive = true;
     setState({ kind: 'loading' });
     (async () => {
-      const index = await loadHandoutIndex();
-      if (!index || !isSetId(setId)) return { kind: 'notfound' } as State;
+      const index = await loadHandoutIndex(bank);
+      if (!index) return { kind: 'nobank' } as State;
+      if (!isSetId(setId)) return { kind: 'notfound' } as State;
       const list = await db.allStates().catch(() => [] as QuestionState[]);
-      const map = new Map(list.map((s) => [s.questionId, s]));
+      // 紀錄是全裝置一份：只留這個題庫的題（錯題複習與不熟的題組才不會抓到別的題庫）
+      const map = bankStates(new Map(list.map((s) => [s.questionId, s])), index);
       if (alive) setStates(map);
       // 公式題組（formula:<id>）的題目清單在公式索引裡（在 precache），只有這種題組才讀
       const formulas = formulaIdOfSet(setId) === null ? undefined : await loadFormulaIndex(locale).catch(() => []);
@@ -94,7 +101,7 @@ export default function ExamRun() {
       const set = resolveSet(index, setId, picksOf(map, clock, { all: everything }), formulas);
       if (!set) return { kind: 'notfound' } as State;
       if (set.questionIds.length === 0) return { kind: 'empty', set, waiting: set.kind === 'wrong' ? wrongQueueOf(map, clock).waiting.length : 0 } as State;
-      const decks = await Promise.all(set.deckIds.map((d) => loadHandoutDeck(d)));
+      const decks = await Promise.all(set.deckIds.map((d) => loadHandoutDeck(bank, d)));
       const all = new Map(decks.flatMap((d) => d.questions).map((q) => [q.id, q] as const));
       const wanted = set.questionIds.filter((id) => all.has(id));
       const questions = new Map(wanted.map((id) => [id, all.get(id)!] as const));
@@ -170,41 +177,51 @@ export default function ExamRun() {
   };
   // 公式題組從公式頁進來：返回鍵回公式頁
   const formulaId = formulaIdOfSet(setId);
-  const formulaHref = formulaId === null ? null : href(`/formulas/${formulaId}/`);
+  const formulaHref = formulaId === null ? null : site(`/formulas/${formulaId}/`);
   const topBar = (title: string) => (
     <TopBar
       title={<span lang={state.kind === 'ok' && state.set.kind === 'section' ? 'zh-TW' : undefined}>{title}</span>}
       titleId="ll-exam-run-title"
-      backHref={formulaHref ?? href('/exam/')}
+      backHref={formulaHref ?? href('/')}
       backLabel={
-        formulaHref === null
-          ? t({ id: 'exam.run.back', message: '回到期中考苦練', comment: '練習頁頁首返回按鈕的可讀名稱' })
-          : t({ id: 'exam.run.backFormula', message: '回到公式', comment: '公式題組的練習頁：返回按鈕的可讀名稱（回公式頁）' })
+        formulaHref === null ? text.back : t({ id: 'exam.run.backFormula', message: '回到公式', comment: '公式題組的練習頁：返回按鈕的可讀名稱（回公式頁）' })
       }
       backShortLabel={
         formulaHref === null
-          ? t({ id: 'exam.run.back.short', message: '苦練', comment: '練習頁頁首返回按鈕上的短字（必須是「回到期中考苦練」的一部分）' })
+          ? text.short
           : t({ id: 'exam.run.backFormula.short', message: '公式', comment: '公式題組的練習頁：返回按鈕的短字（必須是「回到公式」的一部分）' })
       }
     />
   );
 
-  if (state.kind === 'loading') return topBar(t({ id: 'exam.title', message: '期中考苦練' }));
-  if (state.kind === 'notfound' || state.kind === 'error')
+  if (state.kind === 'loading') return topBar(text.title);
+  if (state.kind === 'nobank' || state.kind === 'notfound' || state.kind === 'error')
     return (
       <>
-        {topBar(t({ id: 'exam.title', message: '期中考苦練' }))}
+        {topBar(text.title)}
         <ErrorState
           title={
-            state.kind === 'notfound'
-              ? t({ id: 'exam.run.notfound', message: '沒有這一組題目', comment: '練習頁：題組 ID 不存在' })
-              : t({ id: 'exam.error.title', message: '題庫載入不到' })
+            state.kind === 'nobank'
+              ? t({ id: 'exam.bank.missing', message: '沒有這個題庫' })
+              : state.kind === 'notfound'
+                ? t({ id: 'exam.run.notfound', message: '沒有這一組題目', comment: '練習頁：題組 ID 不存在' })
+                : t({ id: 'exam.error.title', message: '題庫載入不到' })
           }
-          description={t({ id: 'exam.error.desc', message: '重新整理再試一次；離線時要先在有網路時開過這一頁。' })}
+          description={
+            state.kind === 'nobank'
+              ? t({ id: 'exam.bank.missing.desc', message: '回到考試苦練看看有哪些題庫。' })
+              : t({ id: 'exam.error.desc', message: '重新整理再試一次；離線時要先在有網路時開過這一頁。' })
+          }
           action={
-            <Button variant="primary" icon={<HouseIcon />} href={href('/exam/')}>
-              {t({ id: 'exam.run.home', message: '回到苦練首頁', comment: '練習頁的按鈕' })}
-            </Button>
+            state.kind === 'nobank' ? (
+              <Button variant="primary" icon={<HouseIcon />} href={site('/exam/')} data-testid="exam-bank-missing-home">
+                {t({ id: 'exam.drills.title', message: '考試苦練' })}
+              </Button>
+            ) : (
+              <Button variant="primary" icon={<HouseIcon />} href={href('/')}>
+                {t({ id: 'exam.run.home', message: '回到苦練首頁', comment: '練習頁的按鈕' })}
+              </Button>
+            )
           }
         />
       </>
@@ -222,7 +239,7 @@ export default function ExamRun() {
             comment: '錯題複習空狀態的說明；count 是明天再練的題數（已格式化）',
           })}
           action={
-            <Button variant="secondary" icon={<RetryIcon />} href={href('/exam/wrong/?all=1')} data-testid="exam-wrong-all">
+            <Button variant="secondary" icon={<RetryIcon />} href={href('/wrong/?all=1')} data-testid="exam-wrong-all">
               {t({ id: 'exam.run.practiseAnyway', message: '還是想再練一次', comment: '錯題複習空狀態的按鈕：把明天再練的題也拿來練（純練習）' })}
             </Button>
           }
@@ -258,7 +275,7 @@ export default function ExamRun() {
                 : t({ id: 'exam.run.emptyReview.desc', message: '答錯的題會集中到這裡，練到熟練為止。', comment: '練習頁空狀態的說明（錯題複習）' })
           }
           action={
-            <Button variant="primary" icon={<PlayIcon />} href={href('/exam/all/')}>
+            <Button variant="primary" icon={<PlayIcon />} href={href('/all/')}>
               {t({ id: 'exam.start.order', message: '依講義順序練' })}
             </Button>
           }
@@ -354,7 +371,7 @@ export default function ExamRun() {
                   </Button>
                 )
               : wrongHere.length > 0 && (
-                  <Button variant="primary" size="md" icon={<BookIcon />} href={href('/exam/wrong/')} data-testid="exam-retry-wrong">
+                  <Button variant="primary" size="md" icon={<BookIcon />} href={href('/wrong/')} data-testid="exam-retry-wrong">
                     {t({
                       id: 'exam.summary.retryWrong',
                       message: `到錯題複習訂正（${n(wrongHere.length)} 題）`,
@@ -373,7 +390,7 @@ export default function ExamRun() {
                 {t({ id: 'exam.summary.formula', message: '再看公式', comment: '公式題組的總結卡：回公式頁' })}
               </Button>
             )}
-            <Button size="md" variant="quiet" icon={<HouseIcon />} href={href('/exam/')}>
+            <Button size="md" variant="quiet" icon={<HouseIcon />} href={href('/')}>
               {t({ id: 'exam.run.home', message: '回到苦練首頁' })}
             </Button>
           </div>
@@ -404,7 +421,7 @@ export default function ExamRun() {
                 </Disclosure>
               ))}
               <p className="ll-exam-run__hint">
-                <TextLink href={href('/exam/list/')}>
+                <TextLink href={href('/list/')}>
                   {t({ id: 'exam.summary.toList', message: '看錯題複習的紀錄', comment: '總結卡：連到錯題複習的清單頁' })}
                 </TextLink>
               </p>

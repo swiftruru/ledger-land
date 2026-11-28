@@ -90,7 +90,8 @@ export default function About() {
           </li>
           <li>
             <Trans id="about.license.materials">
-              本站的授權不涵蓋老師的教材；網站不收錄、不散布老師的投影片與 Excel。期中考苦練區的練習題是陳彥宏老師講義的原文，經老師同意收錄，不在 CC BY-SA 內。
+              本站的授權不涵蓋老師的教材；網站不收錄、不散布老師的投影片與
+              Excel。考試苦練區（期中考與期末考）的練習題是陳彥宏老師講義的原文，經老師同意收錄，不在 CC BY-SA 內。
             </Trans>
           </li>
         </ul>

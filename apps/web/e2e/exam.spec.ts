@@ -11,6 +11,8 @@
 // 錯題複習（2026-11-13）：三個階段、訂正與再練下一輪、反覆答錯的題當天連對兩次後明天再練、隔天答對才熟練；確認答案後的階段說明。
 // 答錯的題排回同一輪（2026-11-13）：隔 3 題再出一次並標「再試一次」、同一題一輪最多再出兩次、總結卡以題計分並寫加練與訂正。
 // 練習紀錄（2026-11-13）：空狀態、今天與近 7 天的數字、長條圖與每天的數字表格、把作答時間往前撥後的兩天與連續天數、近 30 天、入口。
+// 題庫層（2026-11-29）：/exam/ 是題庫選擇頁，期中考的頁面都在 /exam/midterm/ 底下；舊網址（/exam/d1/、/exam/mock/、/en/exam/all/）轉到期中考底下並接續進度；
+// 不存在的題庫是「沒有這個題庫」；問老師頁一個題庫一區；徽章頁一個題庫一區。
 // 題目內容從建置好的快照讀（content-manifest 的 handouts 與講義檔），測試不寫死任何講義文字。
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { waitForApp, waitForSw } from './helpers.ts';
@@ -34,9 +36,11 @@ interface Question {
   answer: string[];
 }
 
+/** 苦練區的網址都在題庫底下（2026-11-29 起）：這一份測試只測期中考題庫 */
+const EXAM = '/exam/midterm';
 async function index(request: APIRequestContext): Promise<Index> {
-  const m = (await (await request.get('/content/content-manifest.json')).json()) as { handouts: Index[] };
-  return m.handouts[0]!;
+  const m = (await (await request.get('/content/content-manifest.json')).json()) as { handouts: (Index & { id: string })[] };
+  return m.handouts.find((h) => h.id === 'midterm')!;
 }
 async function deckQuestions(request: APIRequestContext, deck: Deck): Promise<Map<string, Question>> {
   const file = (await (await request.get(`/${deck.file}`)).json()) as { questions: Question[] };
@@ -137,6 +141,29 @@ async function runProgress(page: Page): Promise<number> {
       };
     });
   });
+}
+
+/** runs 裡某一輪目前這一格的題目 ID（隨機的一輪事先不知道第一題是哪一題時用；格子可能是 <題目 ID>~2 這種，取 ~ 前面） */
+async function currentQuestionId(page: Page, key: string): Promise<string> {
+  return page.evaluate(
+    (k) =>
+      new Promise<string>((resolve, reject) => {
+        const req = indexedDB.open('ledgerland-exam');
+        req.onerror = () => reject(req.error);
+        req.onsuccess = () => {
+          const db = req.result;
+          const get = db.transaction('runs', 'readonly').objectStore('runs').get(k);
+          get.onsuccess = () => {
+            db.close();
+            const run = get.result as { questionIds: string[]; index: number } | undefined;
+            if (!run) return reject(new Error(`沒有這一輪：${k}`));
+            resolve(run.questionIds[run.index]!.split('~')[0]!);
+          };
+          get.onerror = () => reject(get.error);
+        };
+      }),
+    key,
+  );
 }
 
 /** 按「下一題」，並等題目真的前進、這一輪寫進資料庫才回來。兩件事都曾讓測試偶爾失敗（2026-11-06）：
@@ -307,7 +334,15 @@ test.describe('期中考苦練', () => {
     const first = d1.sections[0]!.questionIds[0]!;
     await clearAll(page);
     await page.getByTestId('home-exam').click();
+    // 首頁的卡先到題庫選擇頁（每個題庫一張卡），再進期中考
     await expect(page).toHaveURL(/\/exam\/$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('考試苦練');
+    const bankCard = page.getByTestId('exam-bank-midterm');
+    await expect(bankCard.locator('h2')).toHaveText('期中考苦練');
+    await expect(bankCard.getByTestId('exam-bank-size-midterm')).toHaveText(`${idx.decks.length} 份講義、${idx.questionCount} 題`);
+    await expect(bankCard.getByTestId('exam-bank-progress-midterm')).toHaveText('還沒開始練');
+    await bankCard.getByTestId('exam-bank-go-midterm').click();
+    await expect(page).toHaveURL(/\/exam\/midterm\/$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('期中考苦練');
     // 三張步驟卡的順序；新來的人：只有第 1 步掛「建議」，主要按鈕直接進第一題
     await expect(page.getByTestId('exam-route')).toHaveText('建議的順序：先讀題，再自己練，最後模擬考。');
@@ -316,22 +351,22 @@ test.describe('期中考苦練', () => {
     await expect(page.getByTestId('exam-step-read').getByTestId('exam-step-recommended')).toHaveText('建議從這裡開始');
     await expect(page.getByTestId('exam-read-count')).toHaveText('還沒開始讀');
     await expect(page.getByTestId('exam-read-go')).toHaveText('從第一題開始讀');
-    await expect(page.getByTestId('exam-read-go')).toHaveAttribute('href', new RegExp(`/exam/browse/\\?q=${first}$`));
+    await expect(page.getByTestId('exam-read-go')).toHaveAttribute('href', new RegExp(`${EXAM}/browse/\\?q=${first}$`));
     await expect(page.getByTestId('exam-progress')).toHaveText('還沒開始練');
-    await expect(page.getByTestId('exam-start-order')).toHaveAttribute('href', /\/exam\/all\/$/);
-    await expect(page.getByTestId('exam-start-random')).toHaveAttribute('href', /\/exam\/all\/\?order=random$/);
+    await expect(page.getByTestId('exam-start-order')).toHaveAttribute('href', /\/exam\/midterm\/all\/$/);
+    await expect(page.getByTestId('exam-start-random')).toHaveAttribute('href', /\/exam\/midterm\/all\/\?order=random$/);
     await expect(page.getByTestId('exam-start-wrong')).toBeDisabled();
     await expect(page.getByTestId('exam-start-unsure')).toBeDisabled();
-    await expect(page.getByTestId('exam-more-mock')).toHaveAttribute('href', /\/exam\/mock\/$/);
+    await expect(page.getByTestId('exam-more-mock')).toHaveAttribute('href', /\/exam\/midterm\/mock\/$/);
     await expect(page.getByTestId('exam-more-mock')).toHaveText('開始模擬考');
     await expect(page.getByTestId('exam-mock-last')).toHaveCount(0);
-    await expect(page.getByTestId('exam-more-browse')).toHaveAttribute('href', /\/exam\/browse\/$/);
-    await expect(page.getByTestId('exam-more-list')).toHaveAttribute('href', /\/exam\/list\/$/);
+    await expect(page.getByTestId('exam-more-browse')).toHaveAttribute('href', /\/exam\/midterm\/browse\/$/);
+    await expect(page.getByTestId('exam-more-list')).toHaveAttribute('href', /\/exam\/midterm\/list\/$/);
     await expect(page.getByRole('switch', { name: '打亂選項順序' })).not.toBeChecked();
     for (const d of idx.decks) {
       await expect(page.getByTestId(`exam-deck-${d.id}`)).toContainText(`講義 ${d.code}`);
       await expect(page.getByTestId(`exam-deck-count-${d.id}`)).toHaveText(`已讀 0／${d.questionCount} 題，練過 0／${d.questionCount} 題，熟練 0`);
-      await expect(page.getByTestId(`exam-deck-read-${d.id}`)).toHaveAttribute('href', new RegExp(`/exam/browse/\\?deck=${d.id}$`));
+      await expect(page.getByTestId(`exam-deck-read-${d.id}`)).toHaveAttribute('href', new RegExp(`${EXAM}/browse/\\?deck=${d.id}$`));
     }
     await page.getByTestId('exam-deck-d1').locator('summary', { hasText: '各段分開練' }).click();
     await expect(page.getByTestId(`exam-section-${idx.decks[0]!.sections[0]!.id}`)).toBeVisible();
@@ -349,7 +384,7 @@ test.describe('期中考苦練', () => {
     const section = d1.sections[0]!;
     const qs = await deckQuestions(request, d1);
     await clearAll(page);
-    await page.goto(`/exam/${section.id}/`);
+    await page.goto(`${EXAM}/${section.id}/`);
     await waitForApp(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(section.title);
     await expect(page.getByTestId('exam-resume')).toHaveCount(0);
@@ -381,7 +416,7 @@ test.describe('期中考苦練', () => {
     await expect(page.getByTestId('exam-summary').getByText('這一輪已訂正')).toBeVisible();
     await expect(page.getByTestId('exam-retry-wrong')).toContainText('到錯題複習訂正（1 題）');
     // 首頁的統計跟著變；只練錯過的只有那一題
-    await page.goto('/exam/');
+    await page.goto(`${EXAM}/`);
     await waitForApp(page);
     await expect(page.getByTestId('exam-progress')).toContainText(`練過 ${total}／${idx.questionCount} 題`);
     // 作答過之後，建議的步驟移到第 2 步
@@ -389,7 +424,7 @@ test.describe('期中考苦練', () => {
     await expect(page.getByTestId('exam-step-practise').getByTestId('exam-step-recommended')).toHaveText('建議下一步');
     await expect(page.getByTestId('exam-start-wrong')).toContainText('練今天的錯題（1 題）');
     await page.getByTestId('exam-start-wrong').click();
-    await expect(page).toHaveURL(/\/exam\/wrong\/$/);
+    await expect(page).toHaveURL(/\/exam\/midterm\/wrong\/$/);
     await expect(card(page)).toContainText('第 1 題，共 1 題');
     // 同一輪訂正過一次，這一輪再對一次就熟練、離開錯題複習
     await answerOne(page, qs.get(section.questionIds[0]!)!, true);
@@ -409,7 +444,7 @@ test.describe('期中考苦練', () => {
     const tag = page.getByTestId('exam-retry-tag');
     const note = page.getByTestId('exam-stage-note');
     await clearAll(page);
-    await page.goto('/exam/d1/');
+    await page.goto(`${EXAM}/d1/`);
     await waitForApp(page);
     await answerOne(page, qs.get(ids[0]!)!, true);
     await goNext(page);
@@ -426,9 +461,9 @@ test.describe('期中考苦練', () => {
       await goNext(page);
     }
     // 離開再回來：接續上次，下一題就是排回來的那一題
-    await page.goto('/exam/');
+    await page.goto(`${EXAM}/`);
     await waitForApp(page);
-    await page.goto('/exam/d1/');
+    await page.goto(`${EXAM}/d1/`);
     await waitForApp(page);
     await expect(page.getByTestId('exam-resume')).toContainText('接續上次，從第 6 題開始');
     await expect(card(page)).toContainText(`第 6 題，共 ${total + 1} 題`);
@@ -441,7 +476,7 @@ test.describe('期中考苦練', () => {
     await expect(tag).toHaveCount(0);
     await answerOne(page, qs.get(ids[5]!)!, true);
     // 那一題訂正過一次，在錯題複習的複習中
-    await page.goto('/exam/');
+    await page.goto(`${EXAM}/`);
     await waitForApp(page);
     await expect(page.getByTestId('exam-wrong-counts')).toHaveText('待訂正 0 題、複習中 1 題、已熟練 0 題');
   });
@@ -456,7 +491,7 @@ test.describe('期中考苦練', () => {
     const note = page.getByTestId('exam-stage-note');
     await clearAll(page);
     // 第一輪：前三題都答錯，每一題都說放進錯題複習了
-    await page.goto('/exam/all/');
+    await page.goto(`${EXAM}/all/`);
     await waitForApp(page);
     for (const q of [a, b, c]) {
       await answerOne(page, q, false);
@@ -464,14 +499,14 @@ test.describe('期中考苦練', () => {
       await goNext(page);
     }
     // 錯題複習：第 1 題再答錯就離開。回來要依目前的錯題重新出題，再答錯的那一題還在第一個
-    await page.goto('/exam/wrong/');
+    await page.goto(`${EXAM}/wrong/`);
     await waitForApp(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('錯題複習');
     await expect(card(page)).toContainText('第 1 題，共 3 題');
     await answerOne(page, a, false);
     await expect(note).toHaveText('這一題第 2 次答錯，隔幾題會再出一次。');
     await goNext(page);
-    await page.goto('/exam/');
+    await page.goto(`${EXAM}/`);
     await waitForApp(page);
     await expect(page.getByTestId('exam-wrong-counts')).toHaveText('待訂正 3 題、複習中 0 題、已熟練 0 題');
     await expect(page.getByTestId('exam-start-wrong')).toHaveText('練今天的錯題（3 題）');
@@ -527,18 +562,18 @@ test.describe('期中考苦練', () => {
     await goNext(page);
     await expect(page.getByTestId('exam-retry-wrong')).toHaveCount(0);
     await expect(page.getByTestId('exam-summary-waiting')).toHaveText('今天的錯題都練完了，還有 1 題明天再練。');
-    await page.goto('/exam/');
+    await page.goto(`${EXAM}/`);
     await waitForApp(page);
     await expect(page.getByTestId('exam-wrong-counts')).toHaveText('待訂正 0 題、複習中 1 題、已熟練 2 題');
     await expect(page.getByTestId('exam-start-wrong')).toBeDisabled();
     await expect(page.getByTestId('exam-start-wrong')).toHaveText('今天的錯題練完了（明天再練 1 題）');
     await expect(page.getByTestId('exam-progress')).toContainText('熟練 2 題');
     // 今天沒有要練的：完成的畫面；還是想練可以再練一次（純練習，升不了級）
-    await page.goto('/exam/wrong/');
+    await page.goto(`${EXAM}/wrong/`);
     await waitForApp(page);
     await expect(page.getByText('今天的錯題都練完了')).toBeVisible();
     await page.getByTestId('exam-wrong-all').click();
-    await expect(page).toHaveURL(/\/exam\/wrong\/\?all=1$/);
+    await expect(page).toHaveURL(/\/exam\/midterm\/wrong\/\?all=1$/);
     await waitForApp(page);
     await expect(card(page)).toContainText('第 1 題，共 1 題');
     await answerOne(page, a, true);
@@ -546,7 +581,7 @@ test.describe('期中考苦練', () => {
     // 隔天：把那一題的作答時間往前撥兩天（不改時鐘），它回到今天要練的題，答對一次就熟練
     const twoDaysAgo = new Date(Date.now() - 2 * 86_400_000).toISOString();
     await patchState(page, a.id, { lastAt: twoDaysAgo, lastWrongAt: twoDaysAgo });
-    await page.goto('/exam/');
+    await page.goto(`${EXAM}/`);
     await waitForApp(page);
     await expect(page.getByTestId('exam-start-wrong')).toHaveText('練今天的錯題（1 題）');
     await page.getByTestId('exam-start-wrong').click();
@@ -556,7 +591,7 @@ test.describe('期中考苦練', () => {
     await goNext(page);
     await expect(page.getByTestId('exam-summary-stages')).toHaveText('這一輪的錯題：已熟練 1 題、複習中 0 題、待訂正 0 題');
     await expect(page.getByTestId('exam-retry-wrong')).toHaveCount(0);
-    await page.goto('/exam/wrong/');
+    await page.goto(`${EXAM}/wrong/`);
     await waitForApp(page);
     await expect(page.getByText('沒有要練的錯題')).toBeVisible();
   });
@@ -566,13 +601,13 @@ test.describe('期中考苦練', () => {
     const d1 = idx.decks.find((d) => d.id === 'd1')!;
     const qs = await deckQuestions(request, d1);
     await clearAll(page);
-    await page.goto('/exam/all/');
+    await page.goto(`${EXAM}/all/`);
     await waitForApp(page);
     for (let i = 0; i < 2; i++) {
       await answerOne(page, qs.get(d1.sections[0]!.questionIds[i]!)!, true);
       await goNext(page);
     }
-    await page.goto('/exam/');
+    await page.goto(`${EXAM}/`);
     await waitForApp(page);
     await expect(page.getByTestId('exam-start-order')).toContainText('繼續依講義順序練（第 3 題）');
     await page.getByTestId('exam-start-order').click();
@@ -589,11 +624,11 @@ test.describe('期中考苦練', () => {
     const d1 = idx.decks.find((d) => d.id === 'd1')!;
     const qs = await deckQuestions(request, d1);
     await clearAll(page);
-    await page.goto('/exam/');
+    await page.goto(`${EXAM}/`);
     await waitForApp(page);
     await page.getByRole('switch', { name: '打亂選項順序' }).click();
     await expect(page.getByRole('switch', { name: '打亂選項順序' })).toBeChecked();
-    await page.goto(`/exam/${d1.sections[0]!.id}/`);
+    await page.goto(`${EXAM}/${d1.sections[0]!.id}/`);
     await waitForApp(page);
     await expect(card(page).locator('.ll-exam-letter')).toHaveCount(0);
     // 畫面上第一個選項是講義的哪個字母（radio 的 value）：打亂後判對判錯要照那個字母，不是照位置
@@ -613,7 +648,8 @@ test.describe('期中考苦練', () => {
     const before = await card(page).locator('.ll-option__text').allTextContents();
     await page.reload();
     await waitForApp(page);
-    expect(await card(page).locator('.ll-option__text').allTextContents()).toEqual(before);
+    // 重新載入後講義檔要再讀一次，題目卡可能晚一點才出現（WebKit 曾在這裡讀到空的）：等它和重整前一樣
+    await expect(card(page).locator('.ll-option__text')).toHaveText(before);
   });
 
   test('B/C 都對那一題是任一正確：選另一個也算對，另一個標「也是合理答案」', async ({ page, request }) => {
@@ -623,7 +659,7 @@ test.describe('期中考苦練', () => {
     const section = d2.sections.find((s) => s.questionIds.some((id) => qs.get(id)!.answer.length > 1))!;
     const multiIndex = section.questionIds.findIndex((id) => qs.get(id)!.answer.length > 1);
     await clearAll(page);
-    await page.goto(`/exam/${section.id}/`);
+    await page.goto(`${EXAM}/${section.id}/`);
     await waitForApp(page);
     for (let i = 0; i < multiIndex; i++) {
       await answerOne(page, qs.get(section.questionIds[i]!)!, true);
@@ -650,21 +686,24 @@ test.describe('期中考苦練', () => {
     await page.goto('/exam/teacher/');
     await waitForApp(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('想請教老師的題目');
+    // 一個題庫一區（2026-11-29）：期中考那一區有自己的標題、統計、篩選與卡片
+    const section = page.getByTestId('exam-teacher-bank-midterm');
+    await expect(section.locator('h2').first()).toHaveText('期中考苦練');
     // 「兩份講義答案不同」這一類沒有題目時（2026-11-06 重新審過後是 0 題），統計與篩選都不列它
     const conflicts = byReason('conflicting_answer');
-    await expect(page.getByTestId('exam-teacher-stats')).toHaveText(
+    await expect(section.getByTestId('exam-teacher-stats-midterm')).toHaveText(
       conflicts > 0
         ? `目前收錄 ${idx.questionCount} 題；有 ${idx.review.excluded} 題我還沒收錄（兩份講義答案不同 ${conflicts}、解析想請教 ${byReason('explanation_issue')}），想先請教老師；另外 ${byReason('check')} 題已經收錄，也想請老師看看。`
         : `目前收錄 ${idx.questionCount} 題；有 ${idx.review.excluded} 題我還沒收錄，想先請教老師；另外 ${byReason('check')} 題已經收錄，也想請老師看看。`,
     );
-    await expect(page.getByTestId('exam-teacher-card')).toHaveCount(review.questions.length);
-    await page.getByRole('radio', { name: /^還沒收錄，想請教/ }).click();
-    await expect(page.getByTestId('exam-teacher-card')).toHaveCount(byReason('explanation_issue'));
+    await expect(section.getByTestId('exam-teacher-card')).toHaveCount(review.questions.length);
+    await section.getByRole('radio', { name: /^還沒收錄，想請教/ }).click();
+    await expect(section.getByTestId('exam-teacher-card')).toHaveCount(byReason('explanation_issue'));
     if (conflicts > 0) {
-      await page.getByRole('radio', { name: /^兩份講義答案不同/ }).click();
-      await expect(page.getByTestId('exam-teacher-card')).toHaveCount(conflicts);
-    } else await expect(page.getByRole('radio', { name: /^兩份講義答案不同/ })).toHaveCount(0);
-    const first = page.getByTestId('exam-teacher-card').first();
+      await section.getByRole('radio', { name: /^兩份講義答案不同/ }).click();
+      await expect(section.getByTestId('exam-teacher-card')).toHaveCount(conflicts);
+    } else await expect(section.getByRole('radio', { name: /^兩份講義答案不同/ })).toHaveCount(0);
+    const first = section.getByTestId('exam-teacher-card').first();
     await expect(first.locator('.ll-exam-q__option.is-correct')).toHaveCount(1);
     await expect(first.getByText('我的想法')).toBeVisible();
     // 相關題的連結只在有題目互相指向時才有（「兩份講義答案不同」那一類）；現在的資料沒有，這一段跟著資料走
@@ -675,14 +714,14 @@ test.describe('期中考苦練', () => {
           .getByRole('link', { name: /解答 [ABC]/ })
           .first(),
       ).toHaveAttribute('href', /#hq_[0-9a-z]{8}$/);
-    else await expect(page.getByTestId('exam-teacher-card').getByRole('link', { name: /解答 [ABC]/ })).toHaveCount(0);
+    else await expect(section.getByTestId('exam-teacher-card').getByRole('link', { name: /解答 [ABC]/ })).toHaveCount(0);
     // 路由加的 noindex 帶 data-ll（預覽與本機的殼層另有一個全站的 noindex，正式站沒有）
     const routeMeta = page.locator('meta[name="robots"][data-ll]');
     await expect(routeMeta).toHaveAttribute('content', 'noindex');
-    await page.goto('/exam/all/');
+    await page.goto(`${EXAM}/all/`);
     await waitForApp(page);
     await expect(routeMeta).toHaveAttribute('content', 'noindex');
-    await page.goto('/exam/');
+    await page.goto(`${EXAM}/`);
     await waitForApp(page);
     await expect(routeMeta).toHaveCount(0);
   });
@@ -690,28 +729,28 @@ test.describe('期中考苦練', () => {
   test('隨機抽幾題：首頁選題數會記住，網址帶 n；換題數就開新的一輪，全部隨機是整份題庫', async ({ page, request }) => {
     const idx = await index(request);
     await clearAll(page);
-    await page.goto('/exam/');
+    await page.goto(`${EXAM}/`);
     await waitForApp(page);
     await expect(page.getByTestId('exam-start-random')).toHaveText('隨機抽 20 題');
     await page.getByRole('radiogroup', { name: '隨機抽幾題' }).getByRole('radio', { name: '30' }).click();
     await expect(page.getByTestId('exam-start-random')).toHaveText('隨機抽 30 題');
-    await expect(page.getByTestId('exam-start-random')).toHaveAttribute('href', /\/exam\/all\/\?order=random&n=30$/);
+    await expect(page.getByTestId('exam-start-random')).toHaveAttribute('href', /\/exam\/midterm\/all\/\?order=random&n=30$/);
     await page.getByTestId('exam-start-random').click();
     await waitForApp(page);
     await expect(card(page)).toContainText('第 1 題，共 30 題');
     // 同一個題組換成 50 題：不沿用 30 題的那一輪
-    await page.goto('/exam/all/?order=random&n=50');
+    await page.goto(`${EXAM}/all/?order=random&n=50`);
     await waitForApp(page);
     await expect(card(page)).toContainText('第 1 題，共 50 題');
     await expect(page.getByTestId('exam-resume')).toHaveCount(0);
-    await page.goto('/exam/all/?order=random&n=all');
+    await page.goto(`${EXAM}/all/?order=random&n=all`);
     await waitForApp(page);
     await expect(card(page)).toContainText(`第 1 題，共 ${idx.questionCount} 題`);
     // 不合法的 n 用預設的 20；首頁記得上次選的 30
-    await page.goto('/exam/all/?order=random&n=7');
+    await page.goto(`${EXAM}/all/?order=random&n=7`);
     await waitForApp(page);
     await expect(card(page)).toContainText('第 1 題，共 20 題');
-    await page.goto('/exam/');
+    await page.goto(`${EXAM}/`);
     await waitForApp(page);
     await expect(page.getByTestId('exam-start-random')).toHaveText('隨機抽 30 題');
     await page.getByRole('radiogroup', { name: '隨機抽幾題' }).getByRole('radio', { name: '全部' }).click();
@@ -724,10 +763,10 @@ test.describe('期中考苦練', () => {
     const qs = await deckQuestions(request, d1);
     const first = qs.get(d1.sections[0]!.questionIds[0]!)!;
     await clearAll(page);
-    await page.goto(`/exam/${d1.sections[0]!.id}/`);
+    await page.goto(`${EXAM}/${d1.sections[0]!.id}/`);
     await waitForApp(page);
     await answerOne(page, first, true);
-    await page.goto('/exam/');
+    await page.goto(`${EXAM}/`);
     await waitForApp(page);
     await expect(page.getByTestId('exam-progress')).toContainText('熟練 0 題');
     await expect(page.getByTestId('exam-start-unsure')).toContainText('只練不熟的（1 題）');
@@ -737,11 +776,11 @@ test.describe('期中考苦練', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('還不熟的題');
     await expect(card(page)).toContainText('第 1 題，共 1 題');
     await answerOne(page, first, true);
-    await page.goto('/exam/');
+    await page.goto(`${EXAM}/`);
     await waitForApp(page);
     await expect(page.getByTestId('exam-progress')).toContainText('熟練 1 題');
     await expect(page.getByTestId('exam-start-unsure')).toBeDisabled();
-    await page.goto('/exam/unsure/');
+    await page.goto(`${EXAM}/unsure/`);
     await waitForApp(page);
     await expect(page.getByText('還沒有不熟的題')).toBeVisible();
   });
@@ -753,14 +792,14 @@ test.describe('期中考苦練', () => {
     const qs = await deckQuestions(request, d1);
     const ids = section.questionIds;
     await clearAll(page);
-    await page.goto('/exam/list/');
+    await page.goto(`${EXAM}/list/`);
     await waitForApp(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('錯題複習');
     await expect(page.getByText('還沒有錯題')).toBeVisible();
     await expect(page.getByTestId('exam-list-practise')).toHaveCount(0);
     await expect(page.locator('meta[name="robots"][data-ll]')).toHaveAttribute('content', 'noindex');
     // 第 1、2 題答錯，第 3 題答對（沒答錯過，不進清單）
-    await page.goto(`/exam/${section.id}/`);
+    await page.goto(`${EXAM}/${section.id}/`);
     await waitForApp(page);
     const wrongLetter = await answerOne(page, qs.get(ids[0]!)!, false);
     await goNext(page);
@@ -768,21 +807,21 @@ test.describe('期中考苦練', () => {
     await goNext(page);
     await answerOne(page, qs.get(ids[2]!)!, true);
     // 錯題複習：第 1 題再答錯（反覆答錯），第 2 題訂正（複習中）
-    await page.goto('/exam/wrong/');
+    await page.goto(`${EXAM}/wrong/`);
     await waitForApp(page);
     await answerOne(page, qs.get(ids[0]!)!, false);
     await goNext(page);
     await answerOne(page, qs.get(ids[1]!)!, true);
-    await page.goto('/exam/list/');
+    await page.goto(`${EXAM}/list/`);
     await waitForApp(page);
     await expect(page.getByTestId('exam-list-progress')).toHaveText('答錯過 2 題，已熟練 0 題');
     await expect(page.getByTestId('exam-list-practise')).toHaveText('練今天的錯題（2 題）');
-    await expect(page.getByTestId('exam-list-practise')).toHaveAttribute('href', /\/exam\/wrong\/$/);
+    await expect(page.getByTestId('exam-list-practise')).toHaveAttribute('href', /\/exam\/midterm\/wrong\/$/);
     // 最需要加強的地方：這一段有 2 題還沒熟練，連到這一段的練習
     const weak = page.getByTestId('exam-weak-sections').locator('li').first();
     await expect(weak).toContainText(section.title);
     await expect(weak).toContainText('還沒熟練 2 題');
-    await expect(weak.getByRole('link')).toHaveAttribute('href', new RegExp(`/exam/${section.id}/$`));
+    await expect(weak.getByRole('link')).toHaveAttribute('href', new RegExp(`${EXAM}/${section.id}/$`));
     // 待訂正：反覆答錯的那一題
     await expect(page.getByRole('radio', { name: '待訂正 1' })).toBeChecked();
     const deck = page.getByTestId('exam-list-deck-d1');
@@ -798,14 +837,14 @@ test.describe('期中考苦練', () => {
     await expect(deck.getByText('解析出自講義')).toBeVisible();
     // 複習中：訂正過一次的那一題；已熟練還沒有
     await page.getByRole('radio', { name: '複習中 1' }).click();
-    await expect(page).toHaveURL(/\/exam\/list\/\?tab=review$/);
+    await expect(page).toHaveURL(/\/exam\/midterm\/list\/\?tab=review$/);
     await expect(deck.locator('summary')).toHaveCount(1);
     await expect(deck.getByText('答錯 1 次')).toBeVisible();
     await expect(deck.getByText('再連對 1 次就熟練')).toBeVisible();
     await page.getByRole('radio', { name: '已熟練 0' }).click();
     await expect(page.getByTestId('exam-list-none')).toBeVisible();
     // 首頁的連結
-    await page.goto('/exam/');
+    await page.goto(`${EXAM}/`);
     await waitForApp(page);
     await expect(page.getByTestId('exam-more-list')).toContainText('看錯題複習的紀錄');
   });
@@ -819,7 +858,7 @@ test.describe('期中考苦練', () => {
     const readout = page.getByTestId('exam-daychart-readout');
     const bars = page.locator('.ll-daychart__col:has(.ll-daychart__seg)');
     await clearAll(page);
-    await page.goto('/exam/history/');
+    await page.goto(`${EXAM}/history/`);
     await waitForApp(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('練習紀錄');
     await expect(page.getByText('還沒有練習紀錄')).toBeVisible();
@@ -827,7 +866,7 @@ test.describe('期中考苦練', () => {
     await expect(page.getByTestId('exam-history-device')).toContainText('只存在這台裝置');
     await expect(page.locator('meta[name="robots"][data-ll]')).toHaveAttribute('content', 'noindex');
     // 練三題：第 1 題對、第 2 題錯、第 3 題對
-    await page.goto(`/exam/${section.id}/`);
+    await page.goto(`${EXAM}/${section.id}/`);
     await waitForApp(page);
     await answerOne(page, qs.get(ids[0]!)!, true);
     await goNext(page);
@@ -835,10 +874,10 @@ test.describe('期中考苦練', () => {
     await goNext(page);
     await answerOne(page, qs.get(ids[2]!)!, true);
     // 從苦練首頁進來
-    await page.goto('/exam/');
+    await page.goto(`${EXAM}/`);
     await waitForApp(page);
     await page.getByTestId('exam-more-history').click();
-    await expect(page).toHaveURL(/\/exam\/history\/$/);
+    await expect(page).toHaveURL(/\/exam\/midterm\/history\/$/);
     await waitForApp(page);
     await expect(page.getByTestId('exam-history-streak')).toHaveText('1 天');
     await expect(page.getByTestId('exam-history-today')).toHaveText('3 題');
@@ -871,14 +910,14 @@ test.describe('期中考苦練', () => {
     await expect(table.locator('tbody tr').nth(1)).toContainText('100%');
     // 近 30 天
     await page.getByRole('radio', { name: '近 30 天' }).click();
-    await expect(page).toHaveURL(/\/exam\/history\/\?days=30$/);
+    await expect(page).toHaveURL(/\/exam\/midterm\/history\/\?days=30$/);
     await expect(page.locator('.ll-daychart__col')).toHaveCount(30);
     await expect(bars).toHaveCount(2);
     // 錯題複習的清單頁也進得來
-    await page.goto('/exam/list/');
+    await page.goto(`${EXAM}/list/`);
     await waitForApp(page);
     await page.getByTestId('exam-list-history').getByRole('link').click();
-    await expect(page).toHaveURL(/\/exam\/history\/$/);
+    await expect(page).toHaveURL(/\/exam\/midterm\/history\/$/);
   });
 
   test('背題瀏覽：清單只列標題、點進去一次一題、遮住答案與看答案、偏好記住、列印印出這個範圍的完整題目；noindex', async ({ page, request }) => {
@@ -886,7 +925,7 @@ test.describe('期中考苦練', () => {
     const d1 = idx.decks.find((d) => d.id === 'd1')!;
     const d2 = idx.decks.find((d) => d.id === 'd2')!;
     await clearAll(page);
-    await page.goto('/exam/browse/');
+    await page.goto(`${EXAM}/browse/`);
     await waitForApp(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('背題瀏覽');
     await expect(page.locator('meta[name="robots"][data-ll]')).toHaveAttribute('content', 'noindex');
@@ -897,7 +936,7 @@ test.describe('期中考苦練', () => {
     await expect(page.getByTestId('exam-browse-count')).toHaveText(`已讀 0／${idx.questionCount} 題`);
     await expect(rows).toHaveCount(d1.sections[0]!.questionIds.length);
     await page.getByRole('radio', { name: `講義 ${d2.code}` }).click();
-    await expect(page).toHaveURL(/\/exam\/browse\/\?deck=d2$/);
+    await expect(page).toHaveURL(/\/exam\/midterm\/browse\/\?deck=d2$/);
     await expect(page.getByTestId('exam-browse-count')).toHaveText(`已讀 0／${d2.questionCount} 題`);
     await expect(rows).toHaveCount(d2.sections[0]!.questionIds.length);
     await page.getByTestId(`exam-browse-section-${d2.sections[1]!.id}`).locator('summary').click();
@@ -935,7 +974,7 @@ test.describe('期中考苦練', () => {
     // 回清單（換題不留瀏覽紀錄，按一次返回就回到清單）
     await page.goBack();
     await expect(page.getByTestId('exam-browse-start')).toBeVisible();
-    await expect(page).toHaveURL(/\/exam\/browse\/\?deck=d2$/);
+    await expect(page).toHaveURL(/\/exam\/midterm\/browse\/\?deck=d2$/);
     // 列印：按下去才畫出這個範圍的完整題目；列印時不印清單與工具
     await page.evaluate(() => {
       window.print = () => undefined;
@@ -968,7 +1007,7 @@ test.describe('期中考苦練', () => {
     const reader = page.getByTestId('exam-reader');
     const row = (id: string) => page.locator(`#ll-exam-browse-row-${id}`);
     await clearAll(page);
-    await page.goto('/exam/browse/');
+    await page.goto(`${EXAM}/browse/`);
     await waitForApp(page);
     await page.getByTestId('exam-browse-go').click();
     await expect(reader).toHaveAttribute('data-question', id1);
@@ -1009,15 +1048,15 @@ test.describe('期中考苦練', () => {
     await expect(count).toHaveText(`已讀 0／${d2.questionCount} 題`);
     await expect(start).toHaveAttribute('data-kind', 'start');
     await page.getByRole('radio', { name: `講義 ${d1.code}` }).click();
-    await expect(page).toHaveURL(/\/exam\/browse\/\?deck=d1$/);
+    await expect(page).toHaveURL(/\/exam\/midterm\/browse\/\?deck=d1$/);
     // 苦練首頁的入口寫著讀了幾題、上次讀到哪一份
     await expect.poll(() => readMarkCount(page)).toBe(2);
-    await page.goto('/exam/');
+    await page.goto(`${EXAM}/`);
     await waitForApp(page);
     // 苦練首頁的第 1 步：已讀幾題、「接著讀」直接到第三題；還沒作答過，所以建議接著讀；講義卡也寫已讀
     await expect(page.getByTestId('exam-read-count')).toHaveText(`已讀 2／${all} 題`);
     await expect(page.getByTestId('exam-read-go')).toHaveText(`接著讀（講義 ${d1.code}）`);
-    await expect(page.getByTestId('exam-read-go')).toHaveAttribute('href', new RegExp(`/exam/browse/\\?deck=d1&q=${id3}$`));
+    await expect(page.getByTestId('exam-read-go')).toHaveAttribute('href', new RegExp(`${EXAM}/browse/\\?deck=d1&q=${id3}$`));
     await expect(page.getByTestId('exam-step-read').getByTestId('exam-step-recommended')).toHaveText('建議接著讀');
     await expect(page.getByTestId('exam-deck-count-d1')).toContainText(`已讀 2／${d1.questionCount} 題`);
     await expect(page.getByTestId('exam-deck-count-d2')).toContainText(`已讀 0／${d2.questionCount} 題`);
@@ -1062,7 +1101,7 @@ test.describe('期中考苦練', () => {
     // 範圍的最後一題：按「讀完了」後是結束卡（先等復原的那一筆寫回資料庫再換頁）
     await expect.poll(() => readMarkCount(page)).toBe(1);
     const last = d1.sections.at(-1)!.questionIds.at(-1)!;
-    await page.goto(`/exam/browse/?deck=d1&q=${last}`);
+    await page.goto(`${EXAM}/browse/?deck=d1&q=${last}`);
     await waitForApp(page);
     await expect(page.getByTestId('exam-reader-next')).toBeDisabled();
     await expect(page.getByTestId('exam-reader-done')).toHaveText('讀完了');
@@ -1070,7 +1109,7 @@ test.describe('期中考苦練', () => {
     const end = page.getByTestId('exam-reader-end');
     await expect(end.getByRole('heading')).toHaveText('讀到最後一題了');
     await expect(end).toContainText(`已讀 2／${d1.questionCount} 題`);
-    await expect(page.getByTestId('exam-reader-end-list')).toHaveAttribute('href', /\/exam\/browse\/\?deck=d1$/);
+    await expect(page.getByTestId('exam-reader-end-list')).toHaveAttribute('href', /\/exam\/midterm\/browse\/\?deck=d1$/);
   });
 
   test('背題瀏覽：關鍵字搜尋只列比中的題、標出比中的字、閱讀頁在結果裡翻頁、回清單還在、換範圍、沒有結果與清除', async ({ page, request }) => {
@@ -1099,7 +1138,7 @@ test.describe('期中考苦練', () => {
     const box = page.getByRole('searchbox', { name: '搜尋題目' });
     const reader = page.getByTestId('exam-reader');
     await clearAll(page);
-    await page.goto('/exam/browse/');
+    await page.goto(`${EXAM}/browse/`);
     await waitForApp(page);
     await expect(found).toBeHidden();
     await box.fill(keyword);
@@ -1150,7 +1189,7 @@ test.describe('期中考苦練', () => {
     const ids = d2.sections.flatMap((sec) => sec.questionIds);
     const last = ids.at(-1)!;
     await clearAll(page);
-    await page.goto('/exam/');
+    await page.goto(`${EXAM}/`);
     await waitForApp(page);
     // 一開始六枚都還沒有；每一步各兩枚
     for (const step of ['read', 'practise', 'mock']) await expect(page.getByTestId(`exam-step-${step}`).locator('.ll-exam-badges__item')).toHaveCount(2);
@@ -1179,7 +1218,7 @@ test.describe('期中考苦練', () => {
       { file: d2.file, questionIds: ids.slice(0, -1) },
     );
     // 讀最後一題：這一份讀完了，跳出取得徽章的提示
-    await page.goto(`/exam/browse/?deck=d2&q=${last}`);
+    await page.goto(`${EXAM}/browse/?deck=d2&q=${last}`);
     await waitForApp(page);
     await page.getByTestId('exam-reader-done').click();
     await expect(page.getByTestId('exam-reader-end')).toContainText(`講義 ${d2.code} 都讀完了`);
@@ -1189,7 +1228,7 @@ test.describe('期中考苦練', () => {
     await expect(toasts).not.toContainText('讀遍題庫');
     await expect.poll(() => readMarkCount(page)).toBe(ids.length);
     // 苦練首頁：那一枚亮了，其他還沒；已經有了，不再跳提示
-    await page.goto('/exam/');
+    await page.goto(`${EXAM}/`);
     await waitForApp(page);
     await expect(page.getByTestId('exam-badge-readDeck')).toHaveAttribute('data-state', 'done');
     await expect(page.getByTestId('exam-badge-readDeck')).toContainText('（已取得）');
@@ -1198,8 +1237,9 @@ test.describe('期中考苦練', () => {
     // 徽章頁：苦練徽章自己一區、自己算 1／6；上面摘要卡的總數是章節、特別、苦練三類的合計，所以是 1／21
     await page.getByTestId('exam-badges-link').click();
     await waitForApp(page);
-    const group = page.getByTestId('badges-exam');
-    await expect(group.locator('h2')).toContainText('苦練徽章');
+    // 一個題庫一區（2026-11-29），區標題是題庫的名稱
+    const group = page.getByTestId('badges-exam-midterm');
+    await expect(group.locator('h2')).toContainText('期中考苦練');
     await expect(group.locator('h2')).toContainText('1／6');
     await expect(group.locator('.ll-badges__item')).toHaveCount(6);
     await expect(group.locator('[data-exam-badge="readDeck"]')).toHaveAttribute('data-state', 'done');
@@ -1214,7 +1254,7 @@ test.describe('期中考苦練', () => {
     const d2 = idx.decks.find((d) => d.id === 'd2')!;
     const qs = await allQuestions(request, idx);
     await clearAll(page);
-    await page.goto('/exam/');
+    await page.goto(`${EXAM}/`);
     await waitForApp(page);
     await page.getByTestId('exam-more-mock').click();
     await waitForApp(page);
@@ -1292,7 +1332,7 @@ test.describe('期中考苦練', () => {
     await page.reload();
     await waitForApp(page);
     await expect(page.getByTestId('exam-mock-score')).toHaveText('答對 1／50 題（2%）');
-    await page.goto('/exam/');
+    await page.goto(`${EXAM}/`);
     await waitForApp(page);
     await expect(page.getByTestId('exam-progress')).toContainText(`練過 2／${idx.questionCount} 題`);
     await expect(page.getByTestId('exam-start-wrong')).toContainText('練今天的錯題（1 題）');
@@ -1300,13 +1340,13 @@ test.describe('期中考苦練', () => {
     await expect(page.getByTestId('exam-mock-last')).toHaveText('上次模擬考：答對 1／50 題');
     // 模擬考答錯的題進了錯題複習（沒作答的不算）：第 3 步寫著還有幾題沒熟練，可以直接去訂正
     await expect(page.getByTestId('exam-mock-wrong-note')).toHaveText('上次答錯的 1 題已放進錯題複習，還有 1 題沒熟練。');
-    await expect(page.getByTestId('exam-mock-to-wrong')).toHaveAttribute('href', /\/exam\/wrong\/$/);
+    await expect(page.getByTestId('exam-mock-to-wrong')).toHaveAttribute('href', /\/exam\/midterm\/wrong\/$/);
     // 交過一場模擬考：有「初次上場」；答對不到八成，沒有「模擬考過關」
     await expect(page.getByTestId('exam-badge-mockFirst')).toHaveAttribute('data-state', 'done');
     await expect(page.getByTestId('exam-badge-mockPass')).toHaveAttribute('data-state', 'locked');
     await expect(page.getByTestId('exam-more-mock')).toHaveText('看成績，或再考一次');
     // 換設定：回到設定畫面，記得上次選的
-    await page.goto('/exam/mock/');
+    await page.goto(`${EXAM}/mock/`);
     await waitForApp(page);
     await page.getByTestId('exam-mock-resetup').click();
     await expect(page.getByTestId('exam-mock-setup')).toBeVisible();
@@ -1319,7 +1359,7 @@ test.describe('期中考苦練', () => {
     const idx = await index(request);
     const qs = await allQuestions(request, idx);
     await clearAll(page);
-    await page.goto('/exam/mock/');
+    await page.goto(`${EXAM}/mock/`);
     await waitForApp(page);
     await page.getByTestId('exam-mock-start').click();
     await expect(card(page)).toContainText('第 1 題，共 40 題');
@@ -1335,9 +1375,9 @@ test.describe('期中考苦練', () => {
     // 這一輪是非同步寫進 IndexedDB 的：等「走到第 2 題」落地才整頁導航，不和寫入競速
     await expect.poll(async () => (await mockRun(page))?.index).toBe(1);
     // 離開再回來：接續同一場，停在第 2 題
-    await page.goto('/exam/');
+    await page.goto(`${EXAM}/`);
     await waitForApp(page);
-    await page.goto('/exam/mock/');
+    await page.goto(`${EXAM}/mock/`);
     await waitForApp(page);
     await expect(page.getByTestId('exam-mock-resume')).toContainText('接續上次的模擬考');
     await expect(card(page)).toContainText('第 2 題，共 40 題');
@@ -1382,7 +1422,7 @@ test.describe('期中考苦練', () => {
     const qs = await deckQuestions(request, d1);
     const ids = d1.sections[0]!.questionIds;
     await clearAll(page);
-    await page.goto(`/exam/${d1.sections[0]!.id}/`);
+    await page.goto(`${EXAM}/${d1.sections[0]!.id}/`);
     await waitForApp(page);
     await answerOne(page, qs.get(ids[0]!)!, false);
     await goNext(page);
@@ -1396,7 +1436,7 @@ test.describe('期中考苦練', () => {
     const code = await page.getByTestId('backup-code').inputValue();
     // 清掉這台裝置的資料（進度與苦練兩個資料庫），模擬換裝置
     await clearAll(page);
-    await page.goto('/exam/');
+    await page.goto(`${EXAM}/`);
     await waitForApp(page);
     await expect(page.getByTestId('exam-progress')).toHaveText('還沒開始練');
     const importOnce = async () => {
@@ -1404,12 +1444,12 @@ test.describe('期中考苦練', () => {
       await waitForApp(page);
       await page.getByTestId('paste-code').fill(code);
       await page.getByRole('button', { name: '檢查備份碼' }).click();
-      await expect(page.getByTestId('import-preview-exam')).toHaveText(/另外帶著期中考苦練\s2\s題的練習紀錄。/);
+      await expect(page.getByTestId('import-preview-exam')).toHaveText(/另外帶著考試苦練\s2\s題的練習紀錄。/);
       await page.getByTestId('import-confirm').click();
       await expect(page.getByTestId('import-message')).toContainText('已合併');
     };
     const expectRestored = async () => {
-      await page.goto('/exam/');
+      await page.goto(`${EXAM}/`);
       await waitForApp(page);
       await expect(page.getByTestId('exam-progress')).toContainText(`練過 2／${idx.questionCount} 題`);
       await expect(page.getByTestId('exam-start-wrong')).toContainText('練今天的錯題（1 題）');
@@ -1418,7 +1458,7 @@ test.describe('期中考苦練', () => {
     await importOnce();
     await expectRestored();
     // 錯題清單也認得：答錯的那一題標著上次選的選項
-    await page.goto('/exam/list/');
+    await page.goto(`${EXAM}/list/`);
     await waitForApp(page);
     await page.getByTestId('exam-list-deck-d1').locator('summary').first().click();
     await expect(page.getByTestId('exam-list-deck-d1').locator('.ll-exam-q__option.is-wrong')).toContainText('我選的');
@@ -1433,7 +1473,7 @@ test.describe('期中考苦練', () => {
     const idx = await index(request);
     await clearAll(page);
     await waitForSw(page);
-    await page.goto('/exam/');
+    await page.goto(`${EXAM}/`);
     await waitForApp(page);
     // 首頁畫好後在閒置時送 PREFETCH_HANDOUT，SW 用 CacheFirst 抓進 ll-handout（檔名帶 hash，key 就是講義檔的網址）
     await expect
@@ -1441,25 +1481,71 @@ test.describe('期中考苦練', () => {
       .toEqual(expect.arrayContaining(idx.decks.map((d) => `/${d.file}`)));
     await context.setOffline(true);
     const last = [...idx.decks].sort((a, b) => a.id.localeCompare(b.id)).at(-1)!;
-    await page.goto(`/exam/${last.id}/`);
+    await page.goto(`${EXAM}/${last.id}/`);
     await waitForApp(page);
     await expect(card(page)).toContainText(`第 1 題，共 ${last.questionCount} 題`);
     await context.setOffline(false);
   });
 
-  test('英文站：介面是英文，題目仍是中文並標 lang；不存在的題組是錯誤狀態', async ({ page }) => {
+  test('英文站：介面是英文，題目仍是中文並標 lang；不存在的題組與不存在的題庫各是錯誤狀態', async ({ page }) => {
     await clearAll(page);
-    await page.goto('/en/exam/');
+    await page.goto(`/en${EXAM}/`);
     await waitForApp(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Midterm drill');
     await expect(page.getByTestId('exam-notes')).toContainText('The question bank is in Chinese only.');
     await expect(page.locator('section[data-testid^="exam-step-"] > h2')).toHaveText(['Read the questions first', 'Then practise', 'Finish with a mock exam']);
-    await page.goto('/en/exam/d1s1/');
+    await page.goto(`/en${EXAM}/d1s1/`);
     await waitForApp(page);
     await expect(card(page).getByRole('button', { name: 'Check answer' })).toBeVisible();
     await expect(card(page).locator('.ll-exam-scenario .ll-handout-text')).toHaveAttribute('lang', 'zh-TW');
-    await page.goto('/exam/nope/');
+    await page.goto(`${EXAM}/nope/`);
     await waitForApp(page);
     await expect(page.getByText('沒有這一組題目')).toBeVisible();
+    await page.goto('/exam/nope/');
+    await waitForApp(page);
+    await expect(page.getByText('沒有這個題庫')).toBeVisible();
+    await expect(page.getByTestId('exam-bank-missing-home')).toHaveAttribute('href', '/exam/');
+  });
+
+  test('舊網址轉到期中考底下：題組帶著查詢字串、練到一半能接續；英文站的 all；固定頁 mock；轉址頁 noindex', async ({ page, request }) => {
+    const idx = await index(request);
+    const d1 = idx.decks.find((d) => d.id === 'd1')!;
+    await clearAll(page);
+    // 舊的題組網址（/exam/d1/?order=random&n=30）：replace 轉到 /exam/midterm/d1/?order=random&n=30
+    await page.goto('/exam/d1/?order=random&n=30');
+    await waitForApp(page);
+    await expect(page).toHaveURL(/\/exam\/midterm\/d1\/\?order=random&n=30$/);
+    await expect(card(page)).toContainText('第 1 題，共 30 題');
+    // 隨機的一輪不知道第一題是哪一題：從 runs 裡這一輪（鍵是 d1:random，沒有題庫前綴）讀出來再答對（答錯會排回這一輪、題數變 31，隨機的一輪就不沿用了）
+    const qs = await deckQuestions(request, d1);
+    const firstId = await currentQuestionId(page, 'd1:random');
+    await answerOne(page, qs.get(firstId)!, true);
+    await goNext(page);
+    await expect(card(page)).toContainText('第 2 題，共 30 題');
+    // 再從舊網址進來：同一輪接續（鍵是 d1:random，沒有題庫前綴）
+    await page.goto('/exam/d1/?order=random&n=30');
+    await waitForApp(page);
+    await expect(page).toHaveURL(/\/exam\/midterm\/d1\/\?order=random&n=30$/);
+    await expect(page.getByTestId('exam-resume')).toContainText('接續上次，從第 2 題開始。');
+    await expect(card(page)).toContainText('第 2 題，共 30 題');
+    expect(d1.questionCount).toBeGreaterThan(30);
+    // 英文站的舊題組網址
+    await page.goto('/en/exam/all/');
+    await waitForApp(page);
+    await expect(page).toHaveURL(/\/en\/exam\/midterm\/all\/$/);
+    await expect(card(page).getByRole('button', { name: 'Check answer' })).toBeVisible();
+    // 舊的固定頁網址
+    await page.goto('/exam/mock/');
+    await waitForApp(page);
+    await expect(page).toHaveURL(/\/exam\/midterm\/mock\/$/);
+    await expect(page.getByTestId('exam-mock-setup')).toBeVisible();
+    await page.goto('/exam/browse/?deck=d2');
+    await waitForApp(page);
+    await expect(page).toHaveURL(/\/exam\/midterm\/browse\/\?deck=d2$/);
+    await expect(page.getByTestId('exam-browse-tools')).toBeVisible();
+    // 選擇頁可索引、題庫首頁可索引；轉址落到的頁面 noindex
+    await page.goto('/exam/');
+    await waitForApp(page);
+    await expect(page.locator('meta[name="robots"][data-ll]')).toHaveCount(0);
   });
 });

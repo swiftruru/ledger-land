@@ -1,21 +1,23 @@
-// 苦練的練習紀錄（2026-11-13，02 第 1.1 節）：/exam/history/，?days=30 看近 30 天（預設 14 天）。
+// 苦練的練習紀錄（2026-11-13，02 第 1.1 節）：/exam/<題庫>/history/，?days=30 看近 30 天（預設 14 天）；只算這個題庫的題（features/exam/bank.ts）。
 // 由這台裝置的作答明細算每天練了幾題（features/exam/history.ts）：四個數字（連續練習幾天、今天、近 7 天與前 7 天的比較、近 7 天訂正與熟練）、
 // 每天練了幾題的長條圖（features/exam/DayChart.tsx）與每天的數字表格、整體進度（每題的累計，和苦練首頁同一份）。
 // 每天的紀錄只存在這台裝置、不進備份（維護者 2026-11-13 的決定）；純瀏覽，不寫紀錄。noindex。
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { formatMonthDay, formatNumber, formatPercent, localePath } from '@ledgerland/i18n';
+import { formatMonthDay, formatNumber, formatPercent } from '@ledgerland/i18n';
 import { Button, Card, Disclosure, EmptyState, ErrorState, PlayIcon, ProgressBar, Segmented, TextLink, TopBar } from '@ledgerland/web-ui';
+import { bankAttempts, bankStates } from '../features/exam/bank.ts';
+import { useBankText } from '../features/exam/bank-text.ts';
 import { DayChart } from '../features/exam/DayChart.tsx';
 import { deviceClock } from '../features/exam/day.ts';
 import { getExamDb, type ExamAttempt, type QuestionState } from '../features/exam/db.ts';
 import { accuracyOf, dailyOf, streakOf, weekCompare, windowOf, type DayRow } from '../features/exam/history.ts';
 import { allQuestionIds } from '../features/exam/sets.ts';
 import { statsOf, wrongStatsOf } from '../features/exam/stats.ts';
+import { useExamBank } from '../features/exam/useExamBank.ts';
 import { loadHandoutIndex, type HandoutManifestEntry } from '../lib/content.ts';
 import { usePageReady } from '../lib/page-ready.tsx';
-import { useLocale } from '../lib/useLocale.ts';
 import '../styles/exam.css';
 import '../styles/exam-history.css';
 
@@ -26,20 +28,30 @@ const SPANS = ['14', '30'] as const;
 type Span = (typeof SPANS)[number];
 
 export default function ExamHistory() {
+  const { bank } = useExamBank();
+  return <History key={bank} />;
+}
+
+function History() {
   const { t } = useLingui();
-  const locale = useLocale();
-  const href = (p: string) => localePath(locale, p);
+  const { bank, locale, href } = useExamBank();
+  const text = useBankText(bank);
   const [search, setSearch] = useSearchParams();
   const [state, setState] = useState<State>({ kind: 'loading' });
 
   useEffect(() => {
     let alive = true;
     (async (): Promise<State> => {
-      const index = await loadHandoutIndex();
+      const index = await loadHandoutIndex(bank);
       if (!index) return { kind: 'error' };
       const db = getExamDb();
       const [list, attempts] = await Promise.all([db.allStates().catch(() => [] as QuestionState[]), db.allAttempts().catch(() => [] as ExamAttempt[])]);
-      return { kind: 'ok', index, states: new Map(list.map((s) => [s.questionId, s])), rows: dailyOf(attempts, deviceClock().dayOf) };
+      return {
+        kind: 'ok',
+        index,
+        states: bankStates(new Map(list.map((s) => [s.questionId, s])), index),
+        rows: dailyOf(bankAttempts(attempts, index), deviceClock().dayOf),
+      };
     })().then(
       (s) => alive && setState(s),
       () => alive && setState({ kind: 'error' }),
@@ -47,16 +59,16 @@ export default function ExamHistory() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [bank]);
   usePageReady(state.kind !== 'loading');
 
   const topBar = (
     <TopBar
       title={t({ id: 'exam.history.title', message: '練習紀錄', comment: '苦練的練習紀錄頁的標題' })}
       titleId="ll-exam-history-title"
-      backHref={href('/exam/')}
-      backLabel={t({ id: 'exam.run.back', message: '回到期中考苦練' })}
-      backShortLabel={t({ id: 'exam.run.back.short', message: '苦練' })}
+      backHref={href('/')}
+      backLabel={text.back}
+      backShortLabel={text.short}
     />
   );
   if (state.kind === 'loading') return topBar;
@@ -103,7 +115,7 @@ export default function ExamHistory() {
             comment: '練習紀錄頁空狀態的說明',
           })}
           action={
-            <Button variant="primary" icon={<PlayIcon />} href={href('/exam/all/')}>
+            <Button variant="primary" icon={<PlayIcon />} href={href('/all/')}>
               {t({ id: 'exam.start.order', message: '依講義順序練' })}
             </Button>
           }
@@ -260,7 +272,7 @@ export default function ExamHistory() {
           </div>
         )}
         <p className="ll-exam-run__hint">
-          <TextLink href={href('/exam/list/')}>{t({ id: 'exam.summary.toList', message: '看錯題複習的紀錄' })}</TextLink>
+          <TextLink href={href('/list/')}>{t({ id: 'exam.summary.toList', message: '看錯題複習的紀錄' })}</TextLink>
         </p>
       </Card>
       {deviceNote}
