@@ -4,6 +4,7 @@ import { site } from '../../site.config.ts';
 import { loadChapterIndex, loadFormulaDetail, loadFormulaIndex, loadLevel, loadTermDetail, loadTermIndex } from '../lib/content.ts';
 import { loadLayerCatalog, type CatalogLayer } from '../i18n/layer-catalogs.ts';
 import { RouteError } from '../components/RouteError.tsx';
+import { LegacyRedirect } from '../features/exam/LegacyRedirect.tsx';
 import { Home } from '../pages/Home.tsx';
 import { NotFound } from '../pages/NotFound.tsx';
 import { Root } from './Root.tsx';
@@ -98,29 +99,40 @@ function buildRoutes(locale: Locale): RouteObject[] {
     },
     { path: 'lab/ratios', lazy: lazyPage(() => import('../pages/LabRatios.tsx'), prefetchTermIndex, 'lab'), handle: { layout: 'wide' } satisfies RouteHandle },
     { path: 'review', lazy: lazyPage(() => import('../pages/Review.tsx')), handle: { noindex: true } satisfies RouteHandle },
-    // 期中考苦練（M4c）：三頁都在第二層 catalog；練習頁與老師審核頁 noindex，審核頁不進 sitemap、站上沒有連結（只給老師固定連結）
-    { path: 'exam', lazy: lazyPage(() => import('../pages/Exam.tsx'), undefined, 'pages'), handle: { layout: 'wide' } satisfies RouteHandle },
+    // 考試苦練（M4c；2026-11-29 起有題庫層）：/exam/ 是題庫選擇頁（可索引），/exam/<題庫>/ 是題庫首頁（可索引，sitemap 的 handout 種類），
+    // 底下的練習頁、模擬考、清單、紀錄、瀏覽都 noindex；問老師頁讀全部題庫，不進 sitemap、站上沒有連結（只給老師固定連結）。字串都在第二層 catalog
+    { path: 'exam', lazy: lazyPage(() => import('../pages/ExamBanks.tsx'), undefined, 'pages'), handle: { layout: 'wide' } satisfies RouteHandle },
     {
       path: 'exam/teacher',
       lazy: lazyPage(() => import('../pages/ExamTeacher.tsx'), undefined, 'pages'),
       handle: { noindex: true, layout: 'wide' } satisfies RouteHandle,
     },
-    // 第二批（2026-11-05）：模擬考、錯題與不熟的清單、背題瀏覽；都是講義原文，noindex；要排在 exam/:setId 前面（mock、list、browse 不是題組）
+    // 2026-11-29 之前的固定頁網址：轉到期中考底下（features/exam/LegacyRedirect.tsx；舊題組網址 /exam/d1/ 由題庫首頁轉）；noindex 才不用列進 sitemap
+    { path: 'exam/mock', Component: LegacyRedirect, handle: { noindex: true } satisfies RouteHandle },
+    { path: 'exam/list', Component: LegacyRedirect, handle: { noindex: true } satisfies RouteHandle },
+    { path: 'exam/history', Component: LegacyRedirect, handle: { noindex: true } satisfies RouteHandle },
+    { path: 'exam/browse', Component: LegacyRedirect, handle: { noindex: true } satisfies RouteHandle },
+    { path: 'exam/:bank', lazy: lazyPage(() => import('../pages/Exam.tsx'), undefined, 'pages'), handle: { layout: 'wide' } satisfies RouteHandle },
+    // 第二批（2026-11-05）：模擬考、錯題與不熟的清單、背題瀏覽；都是講義原文，noindex；要排在 exam/:bank/:setId 前面（mock、list、browse 不是題組）
     {
-      path: 'exam/mock',
+      path: 'exam/:bank/mock',
       lazy: lazyPage(() => import('../pages/ExamMock.tsx'), undefined, 'pages'),
       handle: { noindex: true, blocksUpdatePrompt: true } satisfies RouteHandle,
     },
-    { path: 'exam/list', lazy: lazyPage(() => import('../pages/ExamList.tsx'), undefined, 'pages'), handle: { noindex: true } satisfies RouteHandle },
-    // 練習紀錄（2026-11-13）：每天練了幾題；只有這台裝置的紀錄，noindex；一樣要排在 exam/:setId 前面
-    { path: 'exam/history', lazy: lazyPage(() => import('../pages/ExamHistory.tsx'), undefined, 'pages'), handle: { noindex: true } satisfies RouteHandle },
+    { path: 'exam/:bank/list', lazy: lazyPage(() => import('../pages/ExamList.tsx'), undefined, 'pages'), handle: { noindex: true } satisfies RouteHandle },
+    // 練習紀錄（2026-11-13）：每天練了幾題；只有這台裝置的紀錄，noindex；一樣要排在 exam/:bank/:setId 前面
     {
-      path: 'exam/browse',
+      path: 'exam/:bank/history',
+      lazy: lazyPage(() => import('../pages/ExamHistory.tsx'), undefined, 'pages'),
+      handle: { noindex: true } satisfies RouteHandle,
+    },
+    {
+      path: 'exam/:bank/browse',
       lazy: lazyPage(() => import('../pages/ExamBrowse.tsx'), undefined, 'pages'),
       handle: { noindex: true, layout: 'wide' } satisfies RouteHandle,
     },
     {
-      path: 'exam/:setId',
+      path: 'exam/:bank/:setId',
       lazy: lazyPage(() => import('../pages/ExamRun.tsx'), undefined, 'pages'),
       handle: { noindex: true, blocksUpdatePrompt: true } satisfies RouteHandle,
     },

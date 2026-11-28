@@ -470,18 +470,6 @@ msgstr "See the glossary first"
 msgid "lab.home.startDemo"
 msgstr "Watch the demo first"
 
-#. 首頁苦練入口卡的說明
-#. js-lingui-explicit-id
-#: src/pages/Home.tsx
-msgid "home.exam.desc"
-msgstr "Read the questions, practise, then take a mock exam; word for word from the handouts"
-
-#. 「我的」學習群組苦練列的說明
-#. js-lingui-explicit-id
-#: src/pages/Me.tsx
-msgid "me.exam.desc"
-msgstr "Read the questions, practise, then take a mock exam; word for word from the handouts"
-
 #. 依名稱排序、不分組時的標題
 #. js-lingui-explicit-id
 #: src/pages/Terms.tsx
@@ -1603,13 +1591,17 @@ msgstr "A new version is available"
 msgid "chapter.note.examScope"
 msgstr "Check your teacher’s announcement for the exact midterm scope."
 
-#. 苦練區首頁的標題；入口與 Tab 的 also 都用這個名稱
-#. 苦練區首頁的標題；入口與 Tab 的 also 都用這個名稱
+#. 首頁苦練入口卡的說明（2026-11-29 起有兩個題庫）
 #. js-lingui-explicit-id
 #: src/pages/Home.tsx
+msgid "home.exam.banks.desc"
+msgstr "Practice questions from the midterm and final handouts; the ones you get wrong stay for review"
+
+#. 「我的」學習群組苦練列的說明（2026-11-29 起有兩個題庫）
+#. js-lingui-explicit-id
 #: src/pages/Me.tsx
-msgid "exam.title"
-msgstr "Midterm drill"
+msgid "me.exam.banks.desc"
+msgstr "Practice questions from the midterm and final handouts; the ones you get wrong stay for review"
 
 #. 名詞卡的狀態（給螢幕閱讀器）：還沒收進圖鑑；只是收藏狀態，內容照樣能讀
 #. js-lingui-explicit-id
@@ -2047,6 +2039,14 @@ msgstr "Carry on reviewing"
 #: src/features/quest-map-overlays/LevelCodeOverlay.tsx
 msgid "play.code.hint"
 msgstr "The 8-character code your teacher wrote on the board or slide. Case, spaces and hyphens do not matter."
+
+#. 題庫選擇頁的標題；首頁與「我的」的入口也用這個名稱
+#. 題庫選擇頁的標題；首頁與「我的」的入口也用這個名稱
+#. js-lingui-explicit-id
+#: src/pages/Home.tsx
+#: src/pages/Me.tsx
+msgid "exam.drills.title"
+msgstr "Exam drills"
 
 #. 分類題的分類格（要素）
 #. js-lingui-explicit-id

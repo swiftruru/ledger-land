@@ -13,8 +13,8 @@ import {
 
 const index = {
   decks: [
-    { id: 'd2', order: 2, file: 'content/zh-TW/handout_d2.bbb.json' },
-    { id: 'd1', order: 1, file: 'content/zh-TW/handout_d1.aaa.json' },
+    { id: 'd2', order: 2, file: 'content/zh-TW/handout_midterm_d2.bbb.json' },
+    { id: 'd1', order: 1, file: 'content/zh-TW/handout_midterm_d1.aaa.json' },
   ],
 } as unknown as HandoutManifestEntry;
 
@@ -25,7 +25,7 @@ const nav = (active: { postMessage(m: unknown): void } | null, extra: Record<str
 
 describe('exam prefetch', () => {
   it('網址依講義順序，開頭加斜線', () => {
-    expect(handoutPrefetchUrls(index)).toEqual(['/content/zh-TW/handout_d1.aaa.json', '/content/zh-TW/handout_d2.bbb.json']);
+    expect(handoutPrefetchUrls(index)).toEqual(['/content/zh-TW/handout_midterm_d1.aaa.json', '/content/zh-TW/handout_midterm_d2.bbb.json']);
   });
 
   it('沒有 SW、離線或開了省流量就不送', () => {
@@ -40,7 +40,7 @@ describe('exam prefetch', () => {
     expect(await postHandoutPrefetch(index, nav({ postMessage }))).toBe(true);
     expect(postMessage).toHaveBeenCalledWith({
       type: PREFETCH_HANDOUT,
-      urls: ['/content/zh-TW/handout_d1.aaa.json', '/content/zh-TW/handout_d2.bbb.json'],
+      urls: ['/content/zh-TW/handout_midterm_d1.aaa.json', '/content/zh-TW/handout_midterm_d2.bbb.json'],
     });
     expect(await postHandoutPrefetch(index, nav(null))).toBe(false);
     expect(await postHandoutPrefetch(index, nav({ postMessage }, { onLine: false }))).toBe(false);

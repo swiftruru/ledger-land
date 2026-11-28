@@ -78,6 +78,16 @@ describe('sitemapPages', () => {
     expect(sitemapPages({ table: t, contentManifest, termIndex })).toEqual(['/formulas/']);
   });
 
+  it('題庫首頁從 manifest 的 handouts 取（依 banks.json 的順序）；沒有講義題庫時只有選擇頁', () => {
+    const t = { static: ['/exam/'], dynamic: ['handout'] };
+    expect(sitemapPages({ table: t, contentManifest: { ...contentManifest, handouts: [{ id: 'midterm' }, { id: 'final' }] }, termIndex })).toEqual([
+      '/exam/',
+      '/exam/midterm/',
+      '/exam/final/',
+    ]);
+    expect(sitemapPages({ table: t, contentManifest, termIndex })).toEqual(['/exam/']);
+  });
+
   it('不認得的動態種類與格式不對的內容 ID 都丟錯', () => {
     expect(() => sitemapPages({ table: { static: [], dynamic: ['level'] }, contentManifest, termIndex })).toThrow(/不認得的動態頁面種類 level/);
     expect(

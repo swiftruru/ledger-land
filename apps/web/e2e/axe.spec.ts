@@ -30,11 +30,12 @@ const PAGES = [
   '/debug/',
   '/lab/',
   '/exam/',
-  '/exam/d1s1/',
+  '/exam/midterm/',
+  '/exam/midterm/d1s1/',
   '/exam/teacher/',
-  '/exam/mock/',
-  '/exam/list/',
-  '/exam/browse/?deck=d1',
+  '/exam/midterm/mock/',
+  '/exam/midterm/list/',
+  '/exam/midterm/browse/?deck=d1',
 ];
 /** 實驗室的每個狀態（page-states 的實驗室群組），新增狀態自動列入；來源面板、IFRS 橫幅與差異標記都在裡面 */
 const LAB_STATES: readonly PageCase[] = CASES.filter((c) => c.group === '實驗室');

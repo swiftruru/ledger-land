@@ -3,11 +3,12 @@
 // 和「我的 › 徽章」補寫之後看到的一致），圖鑑的分子分母沿用名詞圖鑑的 collectionCounts（參考名詞不算）。沒有 DOM、沒有 React。
 import type { Locale } from '@ledgerland/i18n';
 import type { BackupReminderState } from '@ledgerland/progress';
-import { loadTermIndex } from '../../lib/content.ts';
+import { loadHandoutBanks, loadTermIndex } from '../../lib/content.ts';
 import { getProgressStore } from '../../lib/progress/index.ts';
 import { collectionCounts, unlockedTermMap } from '../glossary/unlocks.ts';
 import { contentSource, type QuestMapData } from '../quest-map/data.ts';
-import { EXAM_BADGES } from '../badges/exam.ts';
+import { EXAM_BADGES_PER_BANK, examBadgesFor } from '../badges/exam.ts';
+import { MIDTERM_BANK } from '../exam/bank.ts';
 import { SPECIAL_BADGES } from '../badges/special.ts';
 import { badgeStateFor, loadMapProgress, totalStars, type BadgeState, type MapProgress } from '../quest-map/progress.ts';
 
@@ -18,7 +19,7 @@ export interface EarnedChapterBadge {
 
 export interface PlayerStats {
   readonly stars: number;
-  /** earned／total 含特別徽章（維護者 2026-10-27：徽章頁、「我的」徽章卡與首頁捷徑都算進去；地圖頂部仍只算章節）與苦練徽章（維護者 2026-11-07）；
+  /** earned／total 含特別徽章（維護者 2026-10-27：徽章頁、「我的」徽章卡與首頁捷徑都算進去；地圖頂部仍只算章節）與苦練徽章（維護者 2026-11-07；2026-11-29 起一個題庫六枚）；
    *  list 與 chapterTotal 只有章節徽章（徽章橫排用） */
   readonly badges: { readonly earned: number; readonly total: number; readonly chapterTotal: number; readonly list: readonly EarnedChapterBadge[] };
   /** 讀不到名詞索引時是 null（只少一個數字，不影響其他） */
@@ -40,7 +41,8 @@ export function earnedChapterBadges(data: QuestMapData, progress: MapProgress): 
 export async function loadPlayerStats(locale: Locale, loaded?: { data: QuestMapData; progress: MapProgress }): Promise<PlayerStats> {
   const [data, progress] = loaded ? [loaded.data, loaded.progress] : await Promise.all([contentSource.load(locale), loadMapProgress()]);
   const list = earnedChapterBadges(data, progress);
-  const [terms, extra] = await Promise.all([
+  // 苦練徽章一個題庫六枚（2026-11-29）：題庫清單讀不到時當作只有期中考一個
+  const [terms, extra, banks] = await Promise.all([
     Promise.all([loadTermIndex(locale), getProgressStore().then((s) => s.listUnlocks('term'))])
       .then(([index, unlocks]) => {
         const c = collectionCounts(index, unlockedTermMap(unlocks));
@@ -51,13 +53,16 @@ export async function loadPlayerStats(locale: Locale, loaded?: { data: QuestMapD
       .then((s) => s.getSetting('backupReminder'))
       .then((r) => (r?.value as BackupReminderState | undefined)?.lastExportedAt ?? null)
       .catch(() => null),
+    loadHandoutBanks()
+      .then((list) => (list.length > 0 ? list.map((b) => b.id) : [MIDTERM_BANK]))
+      .catch(() => [MIDTERM_BANK]),
   ]);
+  const examEarned = banks.reduce((sum, bank) => sum + examBadgesFor(bank).filter((d) => progress.badges.has(d.unlockId)).length, 0);
   return {
     stars: totalStars(progress),
     badges: {
-      earned:
-        list.length + SPECIAL_BADGES.filter((d) => progress.badges.has(d.unlockId)).length + EXAM_BADGES.filter((d) => progress.badges.has(d.unlockId)).length,
-      total: data.chapters.length + SPECIAL_BADGES.length + EXAM_BADGES.length,
+      earned: list.length + SPECIAL_BADGES.filter((d) => progress.badges.has(d.unlockId)).length + examEarned,
+      total: data.chapters.length + SPECIAL_BADGES.length + banks.length * EXAM_BADGES_PER_BANK,
       chapterTotal: data.chapters.length,
       list,
     },

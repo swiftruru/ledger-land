@@ -1,4 +1,4 @@
-// 背題瀏覽（M4c 第二批，2026-11-05；2026-11-06 改成「清單找題、點進去一題一題讀」；02 第 1.1 節）：/exam/browse/。
+// 背題瀏覽（M4c 第二批，2026-11-05；2026-11-06 改成「清單找題、點進去一題一題讀」；02 第 1.1 節）：/exam/<題庫>/browse/（2026-11-29 起有題庫層）。
 // 同一條路由兩個畫面，由網址決定：沒有 q 是清單（features/exam/BrowseList.tsx：依講義與段落收合，只列標題），?q=題目 ID 是閱讀頁
 // （BrowseReader.tsx：一次一題）。?deck=d1 是範圍（沒給時用上次的範圍），?show=unread|read 是篩選。
 // 已讀只在閱讀頁按「讀完了」才記（read-db.ts，以題目 ID 為鍵，全站一份，所以「全部」與各份講義的數字一致）；
@@ -7,11 +7,11 @@
 import { useLingui } from '@lingui/react/macro';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { localePath } from '@ledgerland/i18n';
 import { ErrorState, TopBar } from '@ledgerland/web-ui';
 import { awardExamBadges } from '../features/badges/award-exam.ts';
 import type { ExamBadgeKey } from '../features/badges/exam.ts';
 import { ExamBadgeToast } from '../features/badges/ExamBadgeToast.tsx';
+import { useBankText } from '../features/exam/bank-text.ts';
 import { BrowseList } from '../features/exam/BrowseList.tsx';
 import { BrowseReader } from '../features/exam/BrowseReader.tsx';
 import { readExamBrowseHide, readExamBrowsePos, writeExamBrowseHide, writeExamBrowsePos } from '../features/exam/prefs.ts';
@@ -32,28 +32,34 @@ import {
   type ShowFilter,
 } from '../features/exam/reading.ts';
 import { buildSearchIndex, matchingIds, searchTerms } from '../features/exam/search.ts';
+import { useExamBank } from '../features/exam/useExamBank.ts';
 import { formulasOfQuestion } from '../features/formulas/catalogue.ts';
 import { useFormulaIndex } from '../features/formulas/useFormulaIndex.ts';
 import { loadHandoutDeck, loadHandoutIndex, type HandoutManifestEntry, type HandoutQuestionSnapshot } from '../lib/content.ts';
 import { usePageReady } from '../lib/page-ready.tsx';
-import { useLocale } from '../lib/useLocale.ts';
 import '../styles/exam.css';
 
 type Questions = ReadonlyMap<string, HandoutQuestionSnapshot>;
 type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ok'; index: HandoutManifestEntry; questions: Questions };
 
 export default function ExamBrowse() {
+  const { bank } = useExamBank();
+  return <BrowsePage key={bank} />;
+}
+
+function BrowsePage() {
   const { t } = useLingui();
-  const locale = useLocale();
+  const { bank, href } = useExamBank();
+  const text = useBankText(bank);
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [marks, setMarks] = useState<readonly ReadMark[] | null>(null);
 
   useEffect(() => {
     let alive = true;
     (async (): Promise<State> => {
-      const index = await loadHandoutIndex();
+      const index = await loadHandoutIndex(bank);
       if (!index) return { kind: 'error' };
-      const files = await Promise.all(index.decks.map((d) => loadHandoutDeck(d.id)));
+      const files = await Promise.all(index.decks.map((d) => loadHandoutDeck(bank, d.id)));
       return { kind: 'ok', index, questions: new Map(files.flatMap((f) => f.questions).map((q) => [q.id, q] as const)) };
     })().then(
       (s) => alive && setState(s),
@@ -68,7 +74,7 @@ export default function ExamBrowse() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [bank]);
   const ready = state.kind !== 'loading' && marks !== null;
   usePageReady(ready);
 
@@ -77,9 +83,9 @@ export default function ExamBrowse() {
     <TopBar
       title={t({ id: 'exam.browse.title', message: '背題瀏覽', comment: '背題瀏覽頁的標題' })}
       titleId="ll-exam-browse-title"
-      backHref={localePath(locale, '/exam/')}
-      backLabel={t({ id: 'exam.run.back', message: '回到期中考苦練' })}
-      backShortLabel={t({ id: 'exam.run.back.short', message: '苦練' })}
+      backHref={href('/')}
+      backLabel={text.back}
+      backShortLabel={text.short}
     />
   );
   if (!ready) return topBar;
@@ -97,7 +103,8 @@ export default function ExamBrowse() {
 
 function Browse({ index, questions, initialMarks }: { index: HandoutManifestEntry; questions: Questions; initialMarks: readonly ReadMark[] }) {
   const { t } = useLingui();
-  const locale = useLocale();
+  const { bank, href } = useExamBank();
+  const text = useBankText(bank, index);
   const [search, setSearch] = useSearchParams();
   const [marks, setMarks] = useState(initialMarks);
   const formulaIndex = useFormulaIndex();
@@ -106,7 +113,7 @@ function Browse({ index, questions, initialMarks }: { index: HandoutManifestEntr
   const formulaId = search.get('formula');
   const formulaEntry = formulaId === null ? null : (formulaIndex.find((f) => f.id === formulaId) ?? null);
   const only = useMemo(() => (formulaEntry === null ? null : new Set(formulaEntry.questionIds)), [formulaEntry]);
-  const [pos, setPosState] = useState(readExamBrowsePos);
+  const [pos, setPosState] = useState(() => readExamBrowsePos(bank));
   const posRef = useRef(pos);
   const [hide, setHideState] = useState(readExamBrowseHide);
   /** 剛離開閱讀頁的那一題：回到清單時打開它那一段、捲到它那一列 */
@@ -116,7 +123,7 @@ function Browse({ index, questions, initialMarks }: { index: HandoutManifestEntr
     if (next === posRef.current) return;
     posRef.current = next;
     setPosState(next);
-    writeExamBrowsePos(next);
+    writeExamBrowsePos(bank, next);
   };
   const setHide = (on: boolean) => {
     setHideState(on);
@@ -141,7 +148,7 @@ function Browse({ index, questions, initialMarks }: { index: HandoutManifestEntr
     browseParams({ scope: s, show: f, find: keyword, formula, q });
   const hrefOf = (s: string, f: ShowFilter, q: string | null, keyword: string = find): string => {
     const query = new URLSearchParams(paramsOf(s, f, q, keyword)).toString();
-    return localePath(locale, '/exam/browse/') + (query ? `?${query}` : '');
+    return href('/browse/') + (query ? `?${query}` : '');
   };
 
   // 這一頁自己管捲動位置（閱讀頁換題回到頁首、回清單捲到剛才那一題）：關掉瀏覽器按返回時的還原，
@@ -172,7 +179,7 @@ function Browse({ index, questions, initialMarks }: { index: HandoutManifestEntr
     setMarks((prev) => [...prev.filter((m) => m.questionId !== q.id), mark]);
     void db.put([mark]);
     // 讀題的兩枚徽章：讀完一份、讀遍題庫（features/badges/exam.ts）
-    void awardExamBadges({
+    void awardExamBadges(bank, {
       read: { decks: index.decks.map((d) => d.sections.flatMap((sec) => sec.questionIds)), readIds: new Set([...read, q.id]) },
     }).then((award) => {
       if (award.added.length > 0) setNewBadges(award.added);
@@ -249,7 +256,7 @@ function Browse({ index, questions, initialMarks }: { index: HandoutManifestEntr
           listHref={hrefOf(scope, show, null)}
           scopeDeckCode={scopeDeck?.code ?? null}
           nextDeck={nextDeck ? { code: nextDeck.code, href: hrefOf(nextDeck.id, 'all', null, '') } : null}
-          practiseHref={localePath(locale, `/exam/${scopeDeck ? scopeDeck.id : 'all'}/`)}
+          practiseHref={href(`/${scopeDeck ? scopeDeck.id : 'all'}/`)}
         />
         <ExamBadgeToast keys={newBadges} onDismiss={() => setNewBadges([])} />
       </>
@@ -261,9 +268,9 @@ function Browse({ index, questions, initialMarks }: { index: HandoutManifestEntr
       <TopBar
         title={t({ id: 'exam.browse.title', message: '背題瀏覽', comment: '背題瀏覽頁的標題' })}
         titleId="ll-exam-browse-title"
-        backHref={localePath(locale, '/exam/')}
-        backLabel={t({ id: 'exam.run.back', message: '回到期中考苦練' })}
-        backShortLabel={t({ id: 'exam.run.back.short', message: '苦練' })}
+        backHref={href('/')}
+        backLabel={text.back}
+        backShortLabel={text.short}
       />
       <BrowseList
         index={index}

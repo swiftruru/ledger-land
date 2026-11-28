@@ -120,6 +120,12 @@ msgstr "{badges} 個徽章"
 msgid "formulas.row.questions"
 msgstr "{count} 題"
 
+#. 題庫選擇頁的卡：這個題庫有幾份講義、幾題；數字已格式化
+#. js-lingui-explicit-id
+#: src/pages/ExamBanks.tsx
+msgid "exam.banks.size"
+msgstr "{decks} 份講義、{total} 題"
+
 #. 徽章格：已取得徽章的取得日期；earnedDate 是已格式化的日期（精通是精通的日期）
 #. 徽章格：已取得徽章的取得日期；earnedDate 是已格式化的日期（精通是精通的日期）
 #. 徽章格：已取得徽章的取得日期；earnedDate 是已格式化的日期（精通是精通的日期）
@@ -246,12 +252,6 @@ msgstr "swiftruru，原始碼也在這裡"
 #: src/features/badges/exam-text.ts
 msgid "badges.exam.mockPass.cond"
 msgstr "一次 {min} 題以上的模擬考答對 {pass} 以上"
-
-#. 模擬考範圍：全部講義
-#. js-lingui-explicit-id
-#: src/pages/ExamMock.tsx
-msgid "exam.mock.scope.all"
-msgstr "三份講義"
 
 #. 背題瀏覽的閱讀頁：只翻頁，不記已讀
 #. js-lingui-explicit-id
@@ -675,6 +675,12 @@ msgstr "全部改回未讀"
 msgid "exam.summary.perfect"
 msgstr "全部答對"
 
+#. 模擬考範圍：這個題庫的全部講義
+#. js-lingui-explicit-id
+#: src/pages/ExamMock.tsx
+msgid "exam.mock.scope.allHandouts"
+msgstr "全部講義"
+
 #. 背題瀏覽：全部題目已讀
 #. 背題瀏覽：全部題目已讀
 #. js-lingui-explicit-id
@@ -970,17 +976,23 @@ msgstr "取得苦練徽章"
 msgid "backup.preview.cancel"
 msgstr "取消"
 
-#. 備份預覽：備份裡帶著期中考苦練的紀錄；previewExam 是已格式化的題數，和量詞之間是不換行空白
+#. 備份預覽：備份裡帶著考試苦練的紀錄；previewExam 是已格式化的題數，和量詞之間是不換行空白
 #. js-lingui-explicit-id
 #: src/pages/Backup.tsx
 msgid "backup.preview.exam"
-msgstr "另外帶著期中考苦練 {previewExam} 題的練習紀錄。"
+msgstr "另外帶著考試苦練 {previewExam} 題的練習紀錄。"
 
-#. 苦練首頁的一句說明
+#. 期中考題庫首頁的一句說明
 #. js-lingui-explicit-id
-#: src/pages/Exam.tsx
-msgid "exam.intro"
-msgstr "只收陳老師三份講義的練習題，題目、選項與解答都照講義；範圍以老師公告為準。"
+#: src/features/exam/bank-text.ts
+msgid "exam.bank.midterm.intro"
+msgstr "只收陳老師期中考三份講義的練習題，題目、選項與解答都照講義；範圍以老師公告為準。"
+
+#. 期末考題庫首頁的一句說明
+#. js-lingui-explicit-id
+#: src/features/exam/bank-text.ts
+msgid "exam.bank.final.intro"
+msgstr "只收陳老師期末考講義裡的解讀類型練習題，題目、選項與解答都照講義；有爭議與財務指標的題先不收，範圍以老師公告為準。"
 
 #. js-lingui-explicit-id
 #: src/pages/Privacy.tsx
@@ -1030,7 +1042,7 @@ msgstr "可以。Service Worker 已經把這一頁存好了，離線也讀得到
 msgid "stack.node.pwa.role"
 msgstr "可以加到主畫面、離線也能開。有新版本時會問你，不會偷偷換掉。"
 
-#. 苦練首頁：三張講義卡上面的標題
+#. 苦練首頁：講義卡上面的標題
 #. js-lingui-explicit-id
 #: src/pages/Exam.tsx
 msgid "exam.decks.title"
@@ -1059,6 +1071,12 @@ msgstr "合併匯入"
 msgid "stack.node.vitest.role"
 msgstr "單元測試，兩千多條；元件的測試直接在 WebKit 裡跑。"
 
+#. 沒有專屬文字的題庫，子頁返回按鈕的可讀名稱；title 是題庫在 manifest 裡的名稱
+#. js-lingui-explicit-id
+#: src/features/exam/bank-text.ts
+msgid "exam.bank.other.back"
+msgstr "回到{title}"
+
 #. 公式題組的練習頁：返回按鈕的可讀名稱（回公式頁）
 #. js-lingui-explicit-id
 #: src/pages/ExamRun.tsx
@@ -1083,14 +1101,29 @@ msgstr "回到會計公式"
 
 #. 練習頁頁首返回按鈕的可讀名稱
 #. js-lingui-explicit-id
-#: src/pages/ExamBrowse.tsx
-#: src/pages/ExamHistory.tsx
-#: src/pages/ExamList.tsx
-#: src/pages/ExamMock.tsx
-#: src/pages/ExamRun.tsx
-#: src/pages/ExamTeacher.tsx
+#: src/features/exam/bank-text.ts
 msgid "exam.run.back"
 msgstr "回到期中考苦練"
+
+#. 期末考題庫子頁返回按鈕的可讀名稱（必須包含短字「苦練」）
+#. js-lingui-explicit-id
+#: src/features/exam/bank-text.ts
+msgid "exam.bank.final.back"
+msgstr "回到期末考苦練"
+
+#. 題庫首頁與問老師頁頁首返回按鈕的可讀名稱（回到題庫選擇頁；必須包含短字「苦練」）
+#. js-lingui-explicit-id
+#: src/pages/Exam.tsx
+#: src/pages/ExamTeacher.tsx
+msgid "exam.drills.back"
+msgstr "回到考試苦練"
+
+#. 苦練區：題庫不存在的說明
+#. js-lingui-explicit-id
+#: src/pages/Exam.tsx
+#: src/pages/ExamRun.tsx
+msgid "exam.bank.missing.desc"
+msgstr "回到考試苦練看看有哪些題庫。"
 
 #. 練習頁的按鈕
 #. js-lingui-explicit-id
@@ -1107,7 +1140,7 @@ msgstr "回到進行中的模擬考"
 
 #. 苦練區頁首返回按鈕的可讀名稱（苦練區在 Tab bar 的「闖關」底下）
 #. js-lingui-explicit-id
-#: src/pages/Exam.tsx
+#: src/pages/ExamBanks.tsx
 msgid "exam.back"
 msgstr "回到闖關地圖"
 
@@ -1165,7 +1198,7 @@ msgstr "在設定頁按下"
 
 #. 苦練區頁首返回按鈕上的短字（必須是「回到闖關地圖」的一部分）
 #. js-lingui-explicit-id
-#: src/pages/Exam.tsx
+#: src/pages/ExamBanks.tsx
 msgid "exam.back.short"
 msgstr "地圖"
 
@@ -2068,18 +2101,23 @@ msgstr "有星星的關卡"
 msgid "debug.analytics.note"
 msgstr "服務：Cloudflare Web Analytics。不用 cookie、不含作答資料；只在正式網址啟用，離線或被擋下時略過。"
 
-#. 苦練區首頁的標題；入口與 Tab 的 also 都用這個名稱
+#. 題庫選擇頁開頭的一句說明
 #. js-lingui-explicit-id
-#: src/pages/Exam.tsx
-#: src/pages/ExamRun.tsx
+#: src/pages/ExamBanks.tsx
+msgid "exam.banks.intro"
+msgstr "期中考與期末考各一個題庫，進度、錯題複習與徽章各自算；題目、選項與解答都照講義。"
+
+#. 期中考題庫的標題；題庫首頁、選擇頁的卡與徽章頁的分區都用這個名稱
+#. js-lingui-explicit-id
+#: src/features/exam/bank-text.ts
 msgid "exam.title"
 msgstr "期中考苦練"
 
-#. 備份碼的長度上限放不下期中考苦練的紀錄時，接在「備份碼已複製」後面的說明
+#. 期末考題庫的標題；選擇頁的卡、題庫首頁、徽章頁的分區都用這個名稱
 #. js-lingui-explicit-id
-#: src/pages/Backup.tsx
-msgid "backup.code.examLeftOut"
-msgstr "期中考苦練的紀錄太多，備份碼放不下，這一份沒有包含；要一起帶走請改用備份檔。"
+#: src/features/exam/bank-text.ts
+msgid "exam.bank.final.title"
+msgstr "期末考苦練"
 
 #. 徽章格的狀態：還沒取得
 #. 徽章格的狀態：還沒取得
@@ -2105,7 +2143,7 @@ msgstr "本站使用 Cloudflare Web Analytics（服務由 Cloudflare 提供與�
 #. js-lingui-explicit-id
 #: src/pages/About.tsx
 msgid "about.license.materials"
-msgstr "本站的授權不涵蓋老師的教材；網站不收錄、不散布老師的投影片與 Excel。期中考苦練區的練習題是陳彥宏老師講義的原文，經老師同意收錄，不在 CC BY-SA 內。"
+msgstr "本站的授權不涵蓋老師的教材；網站不收錄、不散布老師的投影片與 Excel。考試苦練區（期中考與期末考）的練習題是陳彥宏老師講義的原文，經老師同意收錄，不在 CC BY-SA 內。"
 
 #. 關於頁的非投資建議聲明說明
 #. js-lingui-explicit-id
@@ -2306,6 +2344,13 @@ msgstr "沒有追蹤，沒有 cookie。只有一個不認得你是誰的訪客�
 #: src/pages/ExamRun.tsx
 msgid "exam.run.notfound"
 msgstr "沒有這一組題目"
+
+#. 苦練區：網址的題庫 ID 不在 manifest 裡
+#. js-lingui-explicit-id
+#: src/pages/Exam.tsx
+#: src/pages/ExamRun.tsx
+msgid "exam.bank.missing"
+msgstr "沒有這個題庫"
 
 #. js-lingui-explicit-id
 #: src/pages/Debug.tsx
@@ -2529,25 +2574,23 @@ msgstr "畫面的骨架。每一頁都是用它拼出來的元件，資料一變
 msgid "eggs.hint.flavours"
 msgstr "畫面那一層的 tokens 面板裡有三種口味，三種都試過才算。"
 
+#. 給老師的頁面的統計：有依老師交代先不收的題（財務指標類、非解讀類型）時用這一句；數字都已格式化
+#. js-lingui-explicit-id
+#: src/pages/ExamTeacher.tsx
+msgid "exam.teacher.statsSkipped"
+msgstr "目前收錄 {total} 題；有 {excluded} 題我還沒收錄，其中財務指標類 {ratio} 題、非解讀類型 {other} 題是依老師交代先不收，其餘想先請教老師；另外 {check} 題已經收錄，也想請老師看看。"
+
 #. 給老師的頁面的統計：沒有「兩份講義答案不同」的題時用這一句；數字都已格式化
 #. js-lingui-explicit-id
-#. placeholder {0}: n(index.questionCount)
-#. placeholder {1}: n(index.review.excluded)
-#. placeholder {2}: n(counts.check)
 #: src/pages/ExamTeacher.tsx
 msgid "exam.teacher.statsNoConflict"
-msgstr "目前收錄 {0} 題；有 {1} 題我還沒收錄，想先請教老師；另外 {2} 題已經收錄，也想請老師看看。"
+msgstr "目前收錄 {total} 題；有 {excluded} 題我還沒收錄，想先請教老師；另外 {check} 題已經收錄，也想請老師看看。"
 
 #. 給老師的頁面的統計；數字都已格式化
 #. js-lingui-explicit-id
-#. placeholder {0}: n(index.questionCount)
-#. placeholder {1}: n(index.review.excluded)
-#. placeholder {2}: n(counts.conflicting_answer)
-#. placeholder {3}: n(counts.explanation_issue)
-#. placeholder {4}: n(counts.check)
 #: src/pages/ExamTeacher.tsx
 msgid "exam.teacher.stats"
-msgstr "目前收錄 {0} 題；有 {1} 題我還沒收錄（兩份講義答案不同 {2}、解析想請教 {3}），想先請教老師；另外 {4} 題已經收錄，也想請老師看看。"
+msgstr "目前收錄 {total} 題；有 {excluded} 題我還沒收錄（兩份講義答案不同 {conflict}、解析想請教 {explanation}），想先請教老師；另外 {check} 題已經收錄，也想請老師看看。"
 
 #. 診斷資訊：錯誤紀錄是空的時候，停用的「清除」旁邊的說明
 #. js-lingui-explicit-id
@@ -2785,6 +2828,12 @@ msgstr "答對率比前 7 天多 {0} 個百分點"
 msgid "exam.history.week.down"
 msgstr "答對率比前 7 天少 {0} 個百分點"
 
+#. 給老師的頁面的分類標籤：答案有爭議、還沒放進苦練區的題
+#. js-lingui-explicit-id
+#: src/pages/ExamTeacher.tsx
+msgid "exam.teacher.reason.disputed"
+msgstr "答案有爭議，想請教"
+
 #. 練習紀錄圖表的圖例：答錯的題數
 #. js-lingui-explicit-id
 #: src/features/exam/DayChart.tsx
@@ -2979,12 +3028,14 @@ msgid "exam.history.overall"
 msgstr "練過 {0}／{1} 題，熟練 {2} 題"
 
 #. 主卡進度；熟練是連續答對兩次的題數；數字都已格式化
+#. 主卡進度；熟練是連續答對兩次的題數；數字都已格式化
 #. js-lingui-explicit-id
 #. placeholder {0}: n(stats.practised)
 #. placeholder {1}: n(stats.total)
 #. placeholder {2}: n(stats.mastered)
 #. placeholder {3}: formatPercent(stats.accuracy, locale)
 #: src/pages/Exam.tsx
+#: src/pages/ExamBanks.tsx
 msgid "exam.hero.progress"
 msgstr "練過 {0}／{1} 題，熟練 {2} 題，答對率 {3}"
 
@@ -3022,6 +3073,21 @@ msgstr "老師沒有說的部分"
 #: src/pages/Design.tsx
 msgid "design.statements.1"
 msgstr "老師的教法是先看報表，再回頭看交易，而不是先學借貸再學分錄。我喜歡這個順序，因為它跟一般人認識一家公司的方式比較像：先看結果，再問為什麼。"
+
+#. 題庫選擇頁的標題；首頁與「我的」的入口也用這個名稱
+#. 題庫選擇頁的標題；首頁與「我的」的入口也用這個名稱
+#. js-lingui-explicit-id
+#: src/pages/Exam.tsx
+#: src/pages/ExamBanks.tsx
+#: src/pages/ExamRun.tsx
+msgid "exam.drills.title"
+msgstr "考試苦練"
+
+#. 備份碼的長度上限放不下考試苦練的紀錄時，接在「備份碼已複製」後面的說明
+#. js-lingui-explicit-id
+#: src/pages/Backup.tsx
+msgid "backup.code.examLeftOut"
+msgstr "考試苦練的紀錄太多，備份碼放不下，這一份沒有包含；要一起帶走請改用備份檔。"
 
 #. 相關題目的第一類；c 是已格式化的題數
 #. js-lingui-explicit-id
@@ -3062,20 +3128,16 @@ msgstr "自己作答，答完馬上看對錯與解析；答錯的題會留下來
 
 #. 練習頁頁首返回按鈕上的短字（必須是「回到期中考苦練」的一部分）
 #. js-lingui-explicit-id
-#: src/pages/ExamBrowse.tsx
-#: src/pages/ExamHistory.tsx
-#: src/pages/ExamList.tsx
-#: src/pages/ExamMock.tsx
-#: src/pages/ExamRun.tsx
-#: src/pages/ExamTeacher.tsx
+#: src/features/exam/bank-text.ts
 msgid "exam.run.back.short"
 msgstr "苦練"
 
-#. 徽章頁的分段小標：期中考苦練的徽章
+#. 回到題庫選擇頁的返回按鈕上的短字（必須是「回到考試苦練」的一部分；英文要是「exam drills」裡的整個字）
 #. js-lingui-explicit-id
-#: src/features/badges/BadgesSection.tsx
-msgid "badges.group.exam"
-msgstr "苦練徽章"
+#: src/pages/Exam.tsx
+#: src/pages/ExamTeacher.tsx
+msgid "exam.drills.back.short"
+msgstr "苦練"
 
 #. js-lingui-explicit-id
 #: src/components/AppearanceSetting.tsx
@@ -3380,6 +3442,18 @@ msgstr "讀題"
 msgid "exam.browse.hide.desc"
 msgstr "讀題時先不顯示答案，按「看答案」才掀開；列印時也不印答案。"
 
+#. 給老師的頁面的分類標籤：財務指標類的題，老師交代先不收
+#. js-lingui-explicit-id
+#: src/pages/ExamTeacher.tsx
+msgid "exam.teacher.reason.ratio"
+msgstr "財務指標類，依老師交代先不收"
+
+#. 給老師的頁面：財務指標類那一組預設收合的展開列；count 已格式化
+#. js-lingui-explicit-id
+#: src/pages/ExamTeacher.tsx
+msgid "exam.teacher.ratioGroup"
+msgstr "財務指標類的題 {ratio} 題（依老師交代先不收，點開看）"
+
 #. js-lingui-explicit-id
 #: src/pages/Backup.tsx
 msgid "backup.import.code"
@@ -3560,7 +3634,7 @@ msgstr "這個瀏覽器無法查詢"
 
 #. 苦練區：快照裡沒有講義題庫時的標題
 #. js-lingui-explicit-id
-#: src/pages/Exam.tsx
+#: src/pages/ExamBanks.tsx
 msgid "exam.none.title"
 msgstr "這個版本還沒有講義題庫"
 
@@ -3669,6 +3743,12 @@ msgstr "連對 {0} 次就熟練"
 #: src/pages/ExamHistory.tsx
 msgid "exam.history.streak"
 msgstr "連續練習"
+
+#. 題庫選擇頁的卡：主要按鈕，進這個題庫的首頁
+#. js-lingui-explicit-id
+#: src/pages/ExamBanks.tsx
+msgid "exam.banks.open"
+msgstr "進入題庫"
 
 #. js-lingui-explicit-id
 #: src/pages/Backup.tsx
@@ -3799,8 +3879,10 @@ msgid "exam.step.read.desc"
 msgstr "還沒看過題目的話從這裡開始：題目、正解與解析一起看，一次一題，不用先作答。可以用關鍵字找題，也可以遮住答案或列印。"
 
 #. 主卡進度：這台裝置還沒練過任何一題
+#. 主卡進度：這台裝置還沒練過任何一題
 #. js-lingui-explicit-id
 #: src/pages/Exam.tsx
+#: src/pages/ExamBanks.tsx
 msgid "exam.hero.untouched"
 msgstr "還沒開始練"
 
@@ -3828,8 +3910,10 @@ msgid "formula.questions.note"
 msgstr "都是講義的練習題，點一題會到背題瀏覽的閱讀頁。"
 
 #. 苦練區載入失敗的說明
+#. 苦練區載入失敗的說明
 #. js-lingui-explicit-id
 #: src/pages/Exam.tsx
+#: src/pages/ExamBanks.tsx
 #: src/pages/ExamBrowse.tsx
 #: src/pages/ExamHistory.tsx
 #: src/pages/ExamList.tsx
@@ -4010,6 +4094,12 @@ msgstr "離線也能整章作答：裝好之後搭捷運也能玩。"
 msgid "settings.glass.frost"
 msgstr "霧面"
 
+#. 給老師的頁面的分類標籤：不是解讀類型的題，先不收
+#. js-lingui-explicit-id
+#: src/pages/ExamTeacher.tsx
+msgid "exam.teacher.reason.otherType"
+msgstr "非解讀類型，先不收"
+
 #. 技術棧節點的角色說明
 #. js-lingui-explicit-id
 #: src/features/credits/StackExplorer.tsx
@@ -4034,8 +4124,10 @@ msgid "backup.import.hint"
 msgstr "預設會和這台裝置的紀錄合併：作答紀錄都保留、星星取最高、徽章不會少。"
 
 #. 英文站多一句：題目只有中文
+#. 英文站多一句：題目只有中文
 #. js-lingui-explicit-id
 #: src/pages/Exam.tsx
+#: src/pages/ExamBanks.tsx
 msgid "exam.note.zhOnly"
 msgstr "題庫只有中文。"
 
@@ -4047,8 +4139,10 @@ msgid "exam.run.revised"
 msgstr "題庫更新了，有 {0} 題要重新作答。"
 
 #. 苦練區：manifest 讀不到時的標題
+#. 苦練區：manifest 讀不到時的標題
 #. js-lingui-explicit-id
 #: src/pages/Exam.tsx
+#: src/pages/ExamBanks.tsx
 #: src/pages/ExamBrowse.tsx
 #: src/pages/ExamHistory.tsx
 #: src/pages/ExamList.tsx
@@ -4077,9 +4171,11 @@ msgid "exam.step.read.list"
 msgstr "題目清單與搜尋"
 
 #. 授權標示（D6、2026-11-04 老師同意）
+#. 授權標示（D6、2026-11-04 老師同意）
 #. js-lingui-explicit-id
 #: src/features/exam/BrowseList.tsx
 #: src/pages/Exam.tsx
+#: src/pages/ExamBanks.tsx
 msgid "exam.licence"
 msgstr "題目經陳彥宏老師授權使用。"
 

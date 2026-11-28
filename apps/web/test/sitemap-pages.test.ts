@@ -20,6 +20,7 @@ const DYNAMIC: Record<string, string> = {
   '/terms/:termId/': 'term',
   '/lab/story/:storyId/': 'story',
   '/formulas/:formulaId/': 'formula',
+  '/exam/:bank/': 'handout',
 };
 
 describe('sitemap-pages.json', () => {
