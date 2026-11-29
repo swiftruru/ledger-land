@@ -14,6 +14,13 @@ msgstr ""
 msgid "exam.mock.unanswered"
 msgstr "，{0} 題沒作答（算答錯，不進紀錄）"
 
+#. 給老師的頁面的統計裡的一段：先不收之外、還想請教老師的題數（已格式化）；開頭的逗號是接在前一段後面
+#. js-lingui-explicit-id
+#. placeholder {0}: n(askRest)
+#: src/pages/ExamTeacher.tsx
+msgid "exam.teacher.skipped.rest"
+msgstr "，其餘 {0} 題想先請教老師"
+
 #. 版本號按鈕給螢幕閱讀器唸的後綴（彩蛋）
 #. js-lingui-explicit-id
 #: src/pages/Credits.tsx
@@ -24,6 +31,12 @@ msgstr "，按一下看版本號的祕密"
 #. js-lingui-explicit-id
 #: src/features/badges/ExamBadgeToast.tsx
 msgid "badges.exam.listSep"
+msgstr "、"
+
+#. 給老師的頁面的統計裡，兩類先不收的題數之間的連接符號
+#. js-lingui-explicit-id
+#: src/pages/ExamTeacher.tsx
+msgid "exam.teacher.skipped.join"
 msgstr "、"
 
 #. triggerLabel 是觸發來源的文字，persistDate 是已格式化的日期
@@ -2574,11 +2587,11 @@ msgstr "畫面的骨架。每一頁都是用它拼出來的元件，資料一變
 msgid "eggs.hint.flavours"
 msgstr "畫面那一層的 tokens 面板裡有三種口味，三種都試過才算。"
 
-#. 給老師的頁面的統計：有依老師交代先不收的題（財務指標類、非解讀類型）時用這一句；數字都已格式化
+#. 給老師的頁面的統計：有依老師交代先不收的題時用這一句；skippedKinds 是「財務指標類 N 題」這種片段、restText 是「，其餘 N 題想先請教老師」或空字串；數字都已格式化
 #. js-lingui-explicit-id
 #: src/pages/ExamTeacher.tsx
-msgid "exam.teacher.statsSkipped"
-msgstr "目前收錄 {total} 題；有 {excluded} 題我還沒收錄，其中財務指標類 {ratio} 題、非解讀類型 {other} 題是依老師交代先不收，其餘想先請教老師；另外 {check} 題已經收錄，也想請老師看看。"
+msgid "exam.teacher.statsSkipped2"
+msgstr "目前收錄 {total} 題；有 {excluded} 題我還沒收錄，其中{skippedKinds}是依老師交代先不收{restText}；另外 {check} 題已經收錄，也想請老師看看。"
 
 #. 給老師的頁面的統計：沒有「兩份講義答案不同」的題時用這一句；數字都已格式化
 #. js-lingui-explicit-id
@@ -3442,6 +3455,12 @@ msgstr "讀題"
 msgid "exam.browse.hide.desc"
 msgstr "讀題時先不顯示答案，按「看答案」才掀開；列印時也不印答案。"
 
+#. 給老師的頁面的統計裡的一段：依老師交代先不收的財務指標類題數（已格式化）
+#. js-lingui-explicit-id
+#: src/pages/ExamTeacher.tsx
+msgid "exam.teacher.skipped.ratio"
+msgstr "財務指標類 {ratio} 題"
+
 #. 給老師的頁面的分類標籤：財務指標類的題，老師交代先不收
 #. js-lingui-explicit-id
 #: src/pages/ExamTeacher.tsx
@@ -4093,6 +4112,12 @@ msgstr "離線也能整章作答：裝好之後搭捷運也能玩。"
 #: src/components/AppearanceSetting.tsx
 msgid "settings.glass.frost"
 msgstr "霧面"
+
+#. 給老師的頁面的統計裡的一段：依老師交代先不收的非解讀類型題數（已格式化）
+#. js-lingui-explicit-id
+#: src/pages/ExamTeacher.tsx
+msgid "exam.teacher.skipped.other"
+msgstr "非解讀類型 {other} 題"
 
 #. 給老師的頁面的分類標籤：不是解讀類型的題，先不收
 #. js-lingui-explicit-id

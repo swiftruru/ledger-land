@@ -4,7 +4,7 @@
 // 一次出現（維護者 2026-10-26）：圖鑑、名詞頁與錯題本在資料齊了之後才由 PageReveal 拉開布幕（.ll-page[data-ready="true"]，lib/page-ready.tsx）；
 // 拉開的那一刻計數已是數字、已收進的卡已有印章，沒有「…」與骨架。
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { waitForApp, waitForProgressDb } from './helpers.ts';
+import { badgeTotals, waitForApp, waitForProgressDb } from './helpers.ts';
 import {
   chapterIndexOf,
   chapterNoOf,
@@ -547,7 +547,7 @@ test.describe('名詞頁（03 第 4.3 節、站規 2.7）', () => {
 });
 
 test.describe('徽章與收藏（「我的」頁，03 第 2.7、2.10 節）', () => {
-  test('徽章：「我的」是摘要卡（連到徽章頁）；/me/badges/ 已取得顯示日期，精通是進階外觀，未取得寫取得條件', async ({ page }) => {
+  test('徽章：「我的」是摘要卡（連到徽章頁）；/me/badges/ 已取得顯示日期，精通是進階外觀，未取得寫取得條件', async ({ page, request }) => {
     await page.goto('/me/');
     await waitForApp(page);
     await put(page, 'unlocks', [
@@ -582,8 +582,8 @@ test.describe('徽章與收藏（「我的」頁，03 第 2.7、2.10 節）', ()
     await expect(locked).not.toContainText('2026');
     // 每一格都有徽章圖：章節徽章加特別徽章（2026-10-27 起徽章頁多了「特別徽章」一區，SpecialBadge 也是 svg.ll-chbadge）
     await expect(badges.locator('svg.ll-chbadge')).toHaveCount(await badges.locator('[data-chapter-id], [data-special-badge], [data-exam-badge]').count());
-    // 苦練徽章自己一區（六枚），圖是苦練的配色
-    await expect(badges.locator('[data-exam-badge] svg.ll-chbadge')).toHaveCount(6);
+    // 苦練徽章一題庫一區（各六枚），圖是苦練的配色
+    await expect(badges.locator('[data-exam-badge] svg.ll-chbadge')).toHaveCount((await badgeTotals(request)).exam);
     await expect(badges.locator('[data-special-badge] svg.ll-chbadge--special')).toHaveCount(1);
   });
 

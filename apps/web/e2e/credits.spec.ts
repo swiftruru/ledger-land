@@ -2,7 +2,7 @@
 // 五個彩蛋找齊之後特別徽章寫進進度資料庫、Toast 一次、重新整理後 5／5 不再 Toast、徽章頁的特別徽章區已取得而章節徽章的計數不變；Service Worker 接管後離線也開得了（只在 Chromium）。
 // 等待一律用 expect 的 poll／自動重試，不用 requestAnimationFrame 取樣（CI 的 Linux WebKit 只在有畫面更新時才觸發 rAF）。
 import { expect, test, type Page } from '@playwright/test';
-import { waitForApp, waitForProgressDb, waitForSw } from './helpers.ts';
+import { badgeTotals, waitForApp, waitForProgressDb, waitForSw } from './helpers.ts';
 
 const BADGE = 'badge:special:credits-eggs';
 
@@ -105,7 +105,7 @@ test.describe('幕後頁', () => {
     await expect(page.locator('.ll-stack__item[data-related="true"]')).toHaveCount(0);
   });
 
-  test('五個彩蛋：找齊寫入特別徽章與設定、Toast 一次；重新整理後 5／5 不再 Toast', async ({ page }) => {
+  test('五個彩蛋：找齊寫入特別徽章與設定、Toast 一次；重新整理後 5／5 不再 Toast', async ({ page, request }) => {
     await page.goto('/credits/');
     await waitForApp(page);
     const progress = page.getByTestId('eggs-progress');
@@ -157,7 +157,7 @@ test.describe('幕後頁', () => {
     // 徽章頁：特別徽章那一區已取得，章節徽章的「已取得 n／m」仍是 0
     await page.goto('/me/badges/');
     await waitForApp(page);
-    await expect(page.locator('#ll-badges-summary')).toContainText('已取得 1／21 枚');
+    await expect(page.locator('#ll-badges-summary')).toContainText(`已取得 1／${(await badgeTotals(request)).total} 枚`);
     const special = page.getByTestId('badges-special');
     await expect(special.locator('[data-special-badge="creditsEggs"]')).toHaveAttribute('data-state', 'done');
     await expect(special).toContainText('幕後偵探');

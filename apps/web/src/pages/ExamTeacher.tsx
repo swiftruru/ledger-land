@@ -153,12 +153,43 @@ function BankSection({
   const other = n(counts.other_type);
   const conflict = n(counts.conflicting_answer);
   const explanation = n(counts.explanation_issue);
+  // 依老師交代先不收的題：只念出有題的類別；其餘（答案不同、解析想請教、有爭議）有題才多一句
+  const skippedKinds = [
+    ...(counts.ratio > 0
+      ? [
+          t({
+            id: 'exam.teacher.skipped.ratio',
+            message: `財務指標類 ${ratio} 題`,
+            comment: '給老師的頁面的統計裡的一段：依老師交代先不收的財務指標類題數（已格式化）',
+          }),
+        ]
+      : []),
+    ...(counts.other_type > 0
+      ? [
+          t({
+            id: 'exam.teacher.skipped.other',
+            message: `非解讀類型 ${other} 題`,
+            comment: '給老師的頁面的統計裡的一段：依老師交代先不收的非解讀類型題數（已格式化）',
+          }),
+        ]
+      : []),
+  ].join(t({ id: 'exam.teacher.skipped.join', message: '、', comment: '給老師的頁面的統計裡，兩類先不收的題數之間的連接符號' }));
+  const askRest = index.review.excluded - skipped;
+  const restText =
+    askRest > 0
+      ? t({
+          id: 'exam.teacher.skipped.rest',
+          message: `，其餘 ${n(askRest)} 題想先請教老師`,
+          comment: '給老師的頁面的統計裡的一段：先不收之外、還想請教老師的題數（已格式化）；開頭的逗號是接在前一段後面',
+        })
+      : '';
   const stats =
     skipped > 0
       ? t({
-          id: 'exam.teacher.statsSkipped',
-          message: `目前收錄 ${total} 題；有 ${excluded} 題我還沒收錄，其中財務指標類 ${ratio} 題、非解讀類型 ${other} 題是依老師交代先不收，其餘想先請教老師；另外 ${check} 題已經收錄，也想請老師看看。`,
-          comment: '給老師的頁面的統計：有依老師交代先不收的題（財務指標類、非解讀類型）時用這一句；數字都已格式化',
+          id: 'exam.teacher.statsSkipped2',
+          message: `目前收錄 ${total} 題；有 ${excluded} 題我還沒收錄，其中${skippedKinds}是依老師交代先不收${restText}；另外 ${check} 題已經收錄，也想請老師看看。`,
+          comment:
+            '給老師的頁面的統計：有依老師交代先不收的題時用這一句；skippedKinds 是「財務指標類 N 題」這種片段、restText 是「，其餘 N 題想先請教老師」或空字串；數字都已格式化',
         })
       : counts.conflicting_answer > 0
         ? t({
