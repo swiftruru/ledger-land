@@ -34,6 +34,8 @@ interface Deck {
   /** csv 是老師的考卷（2026-11-30） */
   source?: 'pptx' | 'csv';
   file: string;
+  /** 對到的實驗室故事步（期末 18 份講義，2026-11-29） */
+  story?: { id: string; step: string };
 }
 interface Index {
   questionCount: number;
@@ -1874,5 +1876,43 @@ test.describe('期末考苦練的介面', () => {
     await waitForApp(page);
     await expect(card(page)).toContainText('第 1 題');
     await expect(page.getByTestId('exam-role-tag')).toHaveCount(0);
+  });
+
+  test('講義連到實驗室：期末講義的練習頁在題目卡下面有「到實驗室看這筆交易怎麼跑進三張報表」，連到對應故事步的示範模式；考卷與期中講義沒有；點過去是故事步驟頁', async ({
+    page,
+    request,
+  }) => {
+    const idx = await index(request, 'final');
+    // 對應寫在 manifest：18 份 pptx 講義都有、兩份考卷沒有
+    expect(idx.decks.filter((d) => d.story !== undefined)).toHaveLength(18);
+    expect(idx.decks.filter((d) => d.source === 'csv').every((d) => d.story === undefined)).toBe(true);
+    const d9 = idx.decks.find((d) => d.id === 'd9')!;
+    expect(d9.story).toBeDefined();
+    const labHref = `/lab/story/${d9.story!.id}/${d9.story!.step}/?mode=demo`;
+    await clearAll(page);
+    await page.goto(`${FINAL}/d9/`);
+    await waitForApp(page);
+    await expect(card(page)).toBeVisible();
+    const toLab = page.getByTestId('exam-run-to-lab');
+    await expect(toLab).toHaveText('到實驗室看這筆交易怎麼跑進三張報表');
+    const link = toLab.getByRole('link');
+    await expect(link).toHaveAttribute('href', labHref);
+    await expect(link).toHaveClass(/ll-link/);
+    // 考卷（csv）與期中講義沒有這一句
+    await page.goto(`${FINAL}/d19/`);
+    await waitForApp(page);
+    await expect(card(page)).toBeVisible();
+    await expect(page.getByTestId('exam-run-to-lab')).toHaveCount(0);
+    await page.goto(`${EXAM}/d1/`);
+    await waitForApp(page);
+    await expect(card(page)).toBeVisible();
+    await expect(page.getByTestId('exam-run-to-lab')).toHaveCount(0);
+    // 點過去是故事步驟頁的示範模式
+    await page.goto(`${FINAL}/d9/`);
+    await waitForApp(page);
+    await page.getByTestId('exam-run-to-lab').getByRole('link').click();
+    await expect(page).toHaveURL(new RegExp(`${labHref.replace('?', '\\?')}$`));
+    await expect(page.getByTestId('lab-stage-title')).toBeVisible();
+    await expect(page.getByTestId('lab-demo-flag')).toBeVisible();
   });
 });

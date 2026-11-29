@@ -1,7 +1,7 @@
 // 報表實驗室（M4a，03 第 3 節、10 第 11.1 節）：首頁、故事步驟列表、步驟頁練習模式的 10 個階段（預測閘門、揭曉、報表、燈號、指標、完成與進度）、
 // 練過才有的跳到最後、示範模式（9 個階段、沒有預測、隨時跳到最後、進度只往前、選單換模式）、方向鍵、自由實驗（擋下與可輸入範圍、連動清單、插入與本筆無影響、重設）、勾稽練習（三格、提示三層、完成卡）、
 // 指標實驗室（分組、版本切換、N/A 的建議）、英文介面。等待一律用 expect 的自動重試。
-import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Locator, type Page, type Route } from '@playwright/test';
 import { waitForApp } from './helpers.ts';
 
 const STORY = 'story_ywv2dy';
@@ -9,6 +9,18 @@ const STEP1 = 'st_9htcrg';
 const STEP7 = 'st_98tppx';
 const STEP6 = 'st_g4h3hx';
 const STEP12 = 'st_q5rssq';
+
+/** 對到這一步的期末講義（content-manifest 的 handouts[].decks[].story，2026-11-29）：完成卡的「練這筆交易的題」連到它的練習 */
+async function examDeckHrefOf(request: APIRequestContext, stepId: string): Promise<string> {
+  const m = (await (await request.get('/content/content-manifest.json')).json()) as {
+    handouts: { id: string; decks: { id: string; story?: { id: string; step: string } }[] }[];
+  };
+  for (const bank of m.handouts) {
+    const deck = bank.decks.find((d) => d.story?.id === STORY && d.story.step === stepId);
+    if (deck) return `/exam/${bank.id}/${deck.id}/`;
+  }
+  throw new Error(`沒有講義對到 ${stepId}`);
+}
 
 function readLabState(page: Page): Promise<unknown[]> {
   return page.evaluate(
@@ -109,7 +121,10 @@ test.describe('實驗室首頁與故事步驟列表', () => {
 });
 
 test.describe('故事步驟頁', () => {
-  test('練習：第 7 步從頭走到尾，預測閘門、揭曉、三表、燈號、指標、意涵與利害關係人、完成後進度寫入', async ({ page }) => {
+  test('練習：第 7 步從頭走到尾，預測閘門、揭曉、三表、燈號、指標、意涵與利害關係人、完成後進度寫入、完成卡連到這筆交易的講義練習', async ({
+    page,
+    request,
+  }) => {
     await page.goto(`/lab/story/${STORY}/${STEP7}/`);
     await waitForApp(page);
     await expect(page.getByTestId('lab-stage-title')).toHaveText('階段 1／10：交易卡');
@@ -186,6 +201,9 @@ test.describe('故事步驟頁', () => {
     await expect(page.getByTestId('lab-finish-score')).toHaveText('這一步的預測猜對 7／8；整個故事到目前 7／8（1 步）');
     await expect(page.getByTestId('lab-next-step')).toHaveAttribute('href', `/lab/story/${STORY}/st_skx6ss/`);
     await expect(card.getByRole('button', { name: '再練一次' })).toBeVisible();
+    // 這一步對到的期末講義：完成卡多一顆「練這筆交易的題」（對應從 manifest 讀）
+    await expect(page.getByTestId('lab-finish-exam')).toHaveText('練這筆交易的題');
+    await expect(page.getByTestId('lab-finish-exam')).toHaveAttribute('href', await examDeckHrefOf(request, STEP7));
     await expect.poll(() => readLabState(page)).toEqual([expect.objectContaining({ storyId: STORY, stepId: STEP7 })]);
     // 故事列表標記練習過與這一步的成績
     await page.goto(`/lab/story/${STORY}/`);
@@ -245,7 +263,7 @@ test.describe('故事步驟頁', () => {
     await expect(page.getByTestId('lab-stage-title')).toHaveText('階段 10／10：管理意涵');
   });
 
-  test('示範：沒有預測的 9 個階段、隨時跳到最後、完成卡；進度只往前；階段選單換成練習', async ({ page }) => {
+  test('示範：沒有預測的 9 個階段、隨時跳到最後、完成卡（也連到這筆交易的講義練習）；進度只往前；階段選單換成練習', async ({ page, request }) => {
     await page.goto(`/lab/story/${STORY}/${STEP7}/?mode=demo`);
     await waitForApp(page);
     await expect(page.getByTestId('lab-demo-flag')).toBeVisible();
@@ -273,6 +291,7 @@ test.describe('故事步驟頁', () => {
     await expect(page.getByTestId('lab-next-step')).toHaveAttribute('href', `/lab/story/${STORY}/st_skx6ss/?mode=demo`);
     await expect(card.getByRole('link', { name: '回到故事地圖' })).toHaveAttribute('href', `/lab/story/${STORY}/`);
     await expect(page.getByTestId('lab-practise-now')).toHaveAttribute('href', `/lab/story/${STORY}/${STEP7}/`);
+    await expect(page.getByTestId('lab-finish-exam')).toHaveAttribute('href', await examDeckHrefOf(request, STEP7));
     // 示範也算走完：進度移到第 7 步；故事頁標記看過示範
     await expect.poll(() => readLabState(page)).toEqual([expect.objectContaining({ storyId: STORY, stepId: STEP7 })]);
     await page.goto(`/lab/story/${STORY}/`);

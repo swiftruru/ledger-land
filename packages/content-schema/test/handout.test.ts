@@ -382,6 +382,14 @@ describe('多題庫（2026-11-29）', () => {
     expect(messages(validateHandout(withRoles(noMatch), ids, bank, 'midterm'))).toContainEqual(expect.stringContaining('skipRoles'));
   });
 
+  it('story（2026-11-30）：講義可以指到故事步；ID 形式不對被擋', () => {
+    const withStory = (story: unknown) => ({ ...decks, decks: decks.decks.map((d) => ({ ...d, story })) }) as typeof decks;
+    expect(validateHandout(withStory({ id: 'story_ywv2dy', step: 'st_9htcrg' }), ids, bank, 'midterm')).toEqual([]);
+    expect(validateHandout(withStory({ id: 'ywv2dy', step: 'st_9htcrg' }), ids, bank, 'midterm')).not.toEqual([]);
+    expect(validateHandout(withStory({ id: 'story_ywv2dy', step: '9htcrg' }), ids, bank, 'midterm')).not.toEqual([]);
+    expect(validateHandout(withStory({ id: 'story_ywv2dy' }), ids, bank, 'midterm')).not.toEqual([]);
+  });
+
   it('defaultReason：只能是不收的原因；pptx 講義不在 keep、沒個別排除的題一律套它（不需要 note），答案衝突的題例外', () => {
     const q1 = bank.questions[0]!;
     const q3 = bank.questions[2]!;

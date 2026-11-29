@@ -106,6 +106,9 @@ export interface HandoutDeckEntry {
   sections: { id: string; title: string; questionIds: string[] }[];
   /** 這份講義收錄的題（HandoutDeckFile），路徑不含語系以外的前綴，和 files 一樣是 content/zh-TW/… */
   file: string;
+  /** 對應的實驗室故事步（2026-11-29）：期末的 18 份講義就是「綠芽商行的第一年」的 18 筆交易，依序對到故事的 18 步；
+   *  練習頁由此連到 /lab/story/<id>/<step>/，故事步驟頁的完成卡反過來連到這份講義的練習。考卷與期中題庫的講義沒有 */
+  story?: { id: string; step: string };
 }
 
 export interface HandoutQuestionSnapshot {
@@ -508,6 +511,15 @@ export async function loadFormulaDetail(id: string, locale: Locale): Promise<For
 export async function loadHandoutBanks(): Promise<HandoutManifestEntry[]> {
   const m = await loadManifest();
   return m.handouts ?? [];
+}
+
+/** 實驗室故事步驟頁用（2026-11-29）：找對到這一步的講義（HandoutDeckEntry.story），回題庫 ID 與講義；沒有講義對到這一步就是 undefined */
+export async function findHandoutDeckOfStoryStep(storyId: string, stepId: string): Promise<{ bank: string; deck: HandoutDeckEntry } | undefined> {
+  for (const bank of await loadHandoutBanks()) {
+    const deck = bank.decks.find((d) => d.story?.id === storyId && d.story.step === stepId);
+    if (deck) return { bank: bank.id, deck };
+  }
+  return undefined;
 }
 
 /** 一個題庫的小索引（講義、段與題目 ID）；題庫 ID 不在 manifest 裡回 undefined */

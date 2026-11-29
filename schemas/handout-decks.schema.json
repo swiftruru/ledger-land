@@ -141,6 +141,24 @@
         "skipRoles": {
           "type": "boolean",
           "const": true
+        },
+        "story": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^story_[0-9a-z]+$"
+            },
+            "step": {
+              "type": "string",
+              "pattern": "^st_[0-9a-z]+$"
+            }
+          },
+          "required": [
+            "id",
+            "step"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [

@@ -1506,6 +1506,12 @@ msgstr "Practised"
 msgid "lab.story.practisedScore"
 msgstr "Practised, {0} of {1} right"
 
+#. 完成卡按鈕：這一步對到一份期末講義時，連到那份講義的練習（考試苦練）
+#. js-lingui-explicit-id
+#: src/pages/LabStep.tsx
+msgid "lab.finish.practiseExam"
+msgstr "Practise this transaction's questions"
+
 #. 期末存貨的加註（T07）
 #. js-lingui-explicit-id
 #: src/pages/LabReconcile.tsx
