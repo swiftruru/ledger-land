@@ -28,7 +28,12 @@ export function parseMockCount(raw: string | null | undefined, fallback: MockCou
 }
 export const SECONDS_OPTIONS = [0, 45, 60, 90] as const;
 export type SecondsOption = (typeof SECONDS_OPTIONS)[number];
+/** 每題秒數的預設（期中考題庫；其他題庫見 defaultMockSecondsFor） */
 export const DEFAULT_MOCK_SECONDS: SecondsOption = 60;
+
+/** 每題秒數的預設依題庫（2026-11-29）：期末考題庫的題很長（情境一兩百字、每個選項一百多字），60 秒不夠讀，預設 90；其他題庫 60。
+ *  已經存過設定的裝置照舊讀自己存的（parseMockSettings 只在沒存或讀不懂時用預設） */
+export const defaultMockSecondsFor = (bank: string): SecondsOption => (bank === 'final' ? 90 : DEFAULT_MOCK_SECONDS);
 
 export function parseSeconds(raw: string | null | undefined, fallback: SecondsOption): SecondsOption {
   if (raw === null || raw === undefined || raw === '') return fallback;
@@ -43,14 +48,18 @@ export interface MockSettings {
   seconds: SecondsOption;
 }
 export const DEFAULT_MOCK_SETTINGS: MockSettings = { scope: 'all', count: DEFAULT_MOCK_COUNT, seconds: DEFAULT_MOCK_SECONDS };
+/** 某個題庫的預設設定：只有每題秒數依題庫（defaultMockSecondsFor） */
+export const defaultMockSettingsFor = (bank: string): MockSettings => ({ ...DEFAULT_MOCK_SETTINGS, seconds: defaultMockSecondsFor(bank) });
 
-/** 存在 localStorage 的寫法：scope|count|seconds；讀不懂的欄位用預設（以前存的 20 與 all 也是） */
+/** 存在 localStorage 的寫法：scope|count|seconds；讀不懂的欄位用這個題庫的預設（以前存的 20 與 all 也是）。
+ *  @param bank 題庫 ID（決定每題秒數的預設）；省略時用期中考的預設 */
 export const encodeMockSettings = (s: MockSettings): string => `${s.scope}|${s.count}|${s.seconds}`;
-export function parseMockSettings(raw: string | null | undefined): MockSettings {
+export function parseMockSettings(raw: string | null | undefined, bank?: string): MockSettings {
+  const fallback = bank === undefined ? DEFAULT_MOCK_SETTINGS : defaultMockSettingsFor(bank);
   const [scope, count, seconds] = (raw ?? '').split('|');
   return {
-    scope: scope && /^(all|d[1-9]\d*)$/.test(scope) ? scope : DEFAULT_MOCK_SETTINGS.scope,
-    count: parseMockCount(count, DEFAULT_MOCK_COUNT),
-    seconds: parseSeconds(seconds, DEFAULT_MOCK_SECONDS),
+    scope: scope && /^(all|d[1-9]\d*)$/.test(scope) ? scope : fallback.scope,
+    count: parseMockCount(count, fallback.count),
+    seconds: parseSeconds(seconds, fallback.seconds),
   };
 }

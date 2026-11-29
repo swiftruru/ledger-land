@@ -561,31 +561,34 @@ function BankHome() {
                 {t({ id: 'exam.deck.practise', message: '練這份講義', comment: '講義卡的按鈕' })}
               </Button>
             </div>
-            <Disclosure
-              summary={t({ id: 'exam.deck.sections', message: '各段分開練', comment: '講義卡的展開列：列出這份講義的各段' })}
-              variant="plain"
-              className="ll-exam-deck__sections"
-            >
-              <NavList>
-                {d.sections.map((s) => {
-                  const ss = statsOf(s.questionIds, states);
-                  return (
-                    <NavRow
-                      key={s.id}
-                      icon={<BookIcon />}
-                      title={<span lang="zh-TW">{s.title}</span>}
-                      description={
-                        ss.practised === 0
-                          ? t({ id: 'exam.section.untouched', message: `${n(ss.total)} 題`, comment: '段的說明（還沒練）；total 已格式化' })
-                          : t({ id: 'exam.section.count', message: `練過 ${n(ss.practised)}／${n(ss.total)} 題`, comment: '段的說明；數字已格式化' })
-                      }
-                      href={href(`/${s.id}/`)}
-                      data-testid={`exam-section-${s.id}`}
-                    />
-                  );
-                })}
-              </NavList>
-            </Disclosure>
+            {/* 只有一段的講義（期末考的每一份）不列各段：一段就是整份，和「練這份講義」一樣 */}
+            {d.sections.length > 1 && (
+              <Disclosure
+                summary={t({ id: 'exam.deck.sections', message: '各段分開練', comment: '講義卡的展開列：列出這份講義的各段' })}
+                variant="plain"
+                className="ll-exam-deck__sections"
+              >
+                <NavList>
+                  {d.sections.map((s) => {
+                    const ss = statsOf(s.questionIds, states);
+                    return (
+                      <NavRow
+                        key={s.id}
+                        icon={<BookIcon />}
+                        title={<span lang="zh-TW">{s.title}</span>}
+                        description={
+                          ss.practised === 0
+                            ? t({ id: 'exam.section.untouched', message: `${n(ss.total)} 題`, comment: '段的說明（還沒練）；total 已格式化' })
+                            : t({ id: 'exam.section.count', message: `練過 ${n(ss.practised)}／${n(ss.total)} 題`, comment: '段的說明；數字已格式化' })
+                        }
+                        href={href(`/${s.id}/`)}
+                        data-testid={`exam-section-${s.id}`}
+                      />
+                    );
+                  })}
+                </NavList>
+              </Disclosure>
+            )}
           </Card>
         );
       })}

@@ -8,7 +8,7 @@
 // 總結卡的成績以題為單位（第一次就答對的題數），另一行寫加練幾次、訂正成功幾題。模擬考不排。
 // 題目卡是 features/exam/HandoutQuestionCard.tsx；練完是總結卡（答對幾題、答錯的題可展開看題目與解析、再練錯的、再練一次）。
 import { Trans, useLingui } from '@lingui/react/macro';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { formatNumber } from '@ledgerland/i18n';
 import { Badge, BookIcon, Button, Card, Disclosure, ErrorState, HouseIcon, PlayIcon, RatioIcon, RetryIcon, TextLink, TopBar } from '@ledgerland/web-ui';
@@ -157,7 +157,7 @@ export default function ExamRun() {
     [db],
   );
 
-  const setTitle = (set: ExamSet): string => {
+  const setTitle = (set: ExamSet): ReactNode => {
     switch (set.kind) {
       case 'all':
         return t({ id: 'exam.set.all', message: '全部題目', comment: '練習頁的標題：全部題目' });
@@ -166,7 +166,18 @@ export default function ExamRun() {
       case 'unsure':
         return t({ id: 'exam.set.unsure', message: '還不熟的題', comment: '練習頁的標題：只練不熟的（練過但還沒連對兩次）' });
       case 'deck':
-        return t({ id: 'exam.set.deck', message: `講義 ${set.deck!.code}`, comment: '練習頁的標題：一份講義；code 是講義編號' });
+      case 'section': {
+        // 講義用名稱當標題、編號是前面的小字（2026-11-29：期末考 18 份都是一筆交易，只寫「講義 9」分不出是哪一筆）；
+        // 一份講義只有一段時（期末考的每一份）段就是整份，也顯示講義的名稱；有好幾段的講義才用段名
+        const deck = set.deck!;
+        if (set.kind === 'section' && deck.sections.length > 1) return <span lang="zh-TW">{set.title}</span>;
+        return (
+          <>
+            <span className="ll-exam-deck__code ll-num">{t({ id: 'exam.deck.code', message: `講義 ${deck.code}` })}</span>{' '}
+            <span lang="zh-TW">{deck.title}</span>
+          </>
+        );
+      }
       case 'formula': {
         const label = set.title ?? '';
         return t({ id: 'exam.set.formula', message: `公式：${label}`, comment: '練習頁的標題：一條公式的相關題；label 是公式名稱' });
@@ -178,9 +189,9 @@ export default function ExamRun() {
   // 公式題組從公式頁進來：返回鍵回公式頁
   const formulaId = formulaIdOfSet(setId);
   const formulaHref = formulaId === null ? null : site(`/formulas/${formulaId}/`);
-  const topBar = (title: string) => (
+  const topBar = (title: ReactNode) => (
     <TopBar
-      title={<span lang={state.kind === 'ok' && state.set.kind === 'section' ? 'zh-TW' : undefined}>{title}</span>}
+      title={title}
       titleId="ll-exam-run-title"
       backHref={formulaHref ?? href('/')}
       backLabel={

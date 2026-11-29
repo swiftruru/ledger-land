@@ -227,8 +227,10 @@ function List() {
           <ul className="ll-exam-weak" data-testid="exam-weak-sections">
             {sections.map((a) => (
               <li key={a.id}>
+                {/* 編號加名稱：有好幾段的講義寫段名（期中考，講義名稱太長）；只有一段的講義寫講義名稱（期末考每份只有一段，段名都一樣，分不出是哪一筆交易；2026-11-29） */}
                 <TextLink href={href(`/${a.id}/`)}>
-                  <span className="ll-num">{t({ id: 'exam.deck.code', message: `講義 ${a.deckCode ?? ''}` })}</span> <span lang="zh-TW">{a.title}</span>
+                  <span className="ll-num">{t({ id: 'exam.deck.code', message: `講義 ${a.deckCode ?? ''}` })}</span>{' '}
+                  <span lang="zh-TW">{(a.sectionCount ?? 1) > 1 ? a.title : (a.deckTitle ?? a.title)}</span>
                 </TextLink>
                 <span className="ll-exam-weak__count ll-num">{openCount(a.open)}</span>
               </li>

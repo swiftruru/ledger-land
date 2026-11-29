@@ -298,6 +298,7 @@ function Mock() {
   // ---- 設定 ----
   if (view.kind === 'setup') {
     const total = limitOf(settings.count, idsOf(settings.scope).length);
+    const scopeDeck = decks.find((d) => d.id === settings.scope) ?? null;
     const pick = (patch: Partial<MockSettings>) => setSettings((s) => ({ ...s, ...patch }));
     return (
       <>
@@ -328,6 +329,12 @@ function Mock() {
                 })),
               ]}
             />
+            {/* 膠囊只有編號：選了一份講義時在下面寫出它的名稱（2026-11-29；期末考 18 份都是一筆交易，光看編號分不出來） */}
+            {scopeDeck && (
+              <p className="ll-exam-hero__note" data-testid="exam-mock-scope-name">
+                <span className="ll-num">{t({ id: 'exam.deck.code', message: `講義 ${scopeDeck.code}` })}</span> <span lang="zh-TW">{scopeDeck.title}</span>
+              </p>
+            )}
           </div>
           <div className="ll-exam-mock__field">
             <span id="ll-exam-mock-count" className="ll-exam-hero__random-label">
@@ -425,7 +432,7 @@ function Mock() {
               size="md"
               icon={<RetryIcon />}
               busy={busy}
-              onClick={() => void start(parseMockSettings(run.settings))}
+              onClick={() => void start(parseMockSettings(run.settings, bank))}
               data-testid="exam-mock-again"
             >
               {t({ id: 'exam.mock.again', message: '再考一次', comment: '模擬考成績卡的按鈕：用同樣的設定再抽一場' })}

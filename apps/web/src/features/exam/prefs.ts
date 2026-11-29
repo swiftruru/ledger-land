@@ -34,9 +34,10 @@ export function writeExamBrowsePos(bank: string, pos: BrowsePos): void {
   writePref(prefKey(bank, EXAM_BROWSE_POS_KEY), encodeBrowsePos(pos));
 }
 
-/** 模擬考上次選的範圍、題數與每題秒數（M4c 第二批）；一個題庫一個鍵（範圍是講義 ID，各題庫不同） */
+/** 模擬考上次選的範圍、題數與每題秒數（M4c 第二批）；一個題庫一個鍵（範圍是講義 ID，各題庫不同）。
+ *  沒存過時用這個題庫的預設（options.ts 的 defaultMockSettingsFor：期末考每題 90 秒） */
 export const EXAM_MOCK_KEY = 'll:exam-mock';
-export const readExamMockSettings = (bank: string): MockSettings => parseMockSettings(readPref(prefKey(bank, EXAM_MOCK_KEY)));
+export const readExamMockSettings = (bank: string): MockSettings => parseMockSettings(readPref(prefKey(bank, EXAM_MOCK_KEY)), bank);
 export function writeExamMockSettings(bank: string, settings: MockSettings): void {
   writePref(prefKey(bank, EXAM_MOCK_KEY), encodeMockSettings(settings));
 }

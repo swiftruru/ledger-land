@@ -1,6 +1,7 @@
 // 分段控制（語言、外觀、深色風味、玻璃效果）：一組單選按鈕（role="radiogroup"），觸控目標至少 44px（07 第 8.4 節、05 第 8.1 節）。
 // 方向鍵在群組內移動並選取，焦點跟著新選的項目（07 第 8.1 節；roving tabindex）；Home、End 到第一個與最後一個。
-// 放不下一列時（例如英文的玻璃效果在 320px）改成等寬的格子：四個選項排 2×2，兩欄也放不下就每列一個，不讓整頁變寬（WCAG 1.4.10）。
+// 放不下一列時（例如英文的玻璃效果在 320px）改成等寬的格子：欄數是「最寬的選項放得下幾欄」（columnsFor；四個短選項 2×2、十八份講義的編號可以一列五六個），
+// 一欄也放不下就每列一個，不讓整頁變寬（WCAG 1.4.10）。
 // 量法：每個選項文字的自然寬度（Range）加左右內距，和外層可用寬度比；外層尺寸或字型改變時重量（ResizeObserver）。
 // 量到之前（第一次繪製、沒有 JS）用 flex-wrap 換列當保底，也不會溢出。
 // 量的時候先拿掉格子排法：外層寬度由內容決定時（頁首的動作區），排成格子後外層跟著變窄，再量一次又會判定放不下，永遠停在直排。
@@ -27,7 +28,28 @@ export interface SegmentedProps<T extends string> {
   className?: string;
 }
 
-/** 一列放不下時的欄數：0 表示一列放得下 */
+/**
+ * 格子的欄數（純函式，量好尺寸後算）：0 表示一列放得下、不用排成格子；否則回傳可用寬度能放幾欄等寬的格子（每欄以最寬的選項算），
+ * 至少 1 欄、最多 count 欄。
+ * @param widths 每個選項的自然寬度（文字加左右內距，至少 min-width）
+ * @param gap 選項之間的間距
+ * @param frame 群組自己的左右內距與外框
+ * @param avail 外層可用的寬度（扣掉內距與外框）
+ * @param count 選項數
+ */
+export function columnsFor(widths: readonly number[], gap: number, frame: number, avail: number, count: number): number {
+  if (count === 0 || widths.length === 0) return 0;
+  const one = widths.reduce((a, w) => a + w, 0) + gap * (widths.length - 1) + frame;
+  // 多 1px 的寬容：量到的小數在不同引擎差一點點時不會把剛好放得下的判成放不下
+  if (one <= avail + 1) return 0;
+  const widest = Math.max(...widths);
+  if (!(widest > 0)) return 1;
+  // k 欄要 k 個最寬的選項加 (k - 1) 個間距再加外框：k ≤ (avail + 1 - frame + gap) / (widest + gap)
+  const k = Math.floor((avail + 1 - frame + gap) / (widest + gap));
+  return Math.min(count, Math.max(1, k));
+}
+
+/** 一列放不下時的欄數：0 表示一列放得下（量尺寸，再交給 columnsFor） */
 function stackColumns(group: HTMLElement, buttons: HTMLButtonElement[]): number {
   const parent = group.parentElement;
   if (!parent || buttons.length === 0) return 0;
@@ -49,11 +71,7 @@ function stackColumns(group: HTMLElement, buttons: HTMLButtonElement[]): number 
     const text = range.getBoundingClientRect().width;
     return Math.max(parseFloat(bs.minWidth) || 0, text + parseFloat(bs.paddingLeft) + parseFloat(bs.paddingRight));
   });
-  const one = widths.reduce((a, w) => a + w, 0) + gap * (widths.length - 1) + frame;
-  if (one <= avail + 1) return 0;
-  const widest = Math.max(...widths);
-  if (buttons.length % 2 === 0 && buttons.length >= 4 && widest * 2 + gap + frame <= avail + 1) return 2;
-  return 1;
+  return columnsFor(widths, gap, frame, avail, buttons.length);
 }
 
 export function Segmented<T extends string>({ value, options, onChange, label, labelledBy, size = 'md', className }: SegmentedProps<T>) {

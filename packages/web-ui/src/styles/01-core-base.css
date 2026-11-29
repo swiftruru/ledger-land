@@ -606,7 +606,7 @@ html[data-theme='dark'] .ll-banner__icon {
    每個選項本身撐滿軌道的高度（觸控目標以元素本身為準，至少 44px）；按鍵是選項裡的 ::before，離軌道邊緣 4px。
    高度：sm（頁首的語言切換）44px，和 StatChip、返回鈕同高；md（設定頁）48px。
    一列放不下時（finding foundation-3：英文玻璃效果在 320px 不得讓整頁變寬）元件量過之後加 .ll-seg--stack，改成等寬格子
-   （--ll-seg-cols 欄：四個選項 2×2，否則每列一個）；量到之前用 flex-wrap 換列當保底。 */
+   （--ll-seg-cols 欄：最寬的選項放得下幾欄就幾欄，例如四個短選項 2×2、十八個講義編號一列五六個；一欄也放不下就每列一個）；量到之前用 flex-wrap 換列當保底。 */
 .ll-seg--keys {
   --_seg-h: var(--ll-btn-h-md);
   gap: 0;
