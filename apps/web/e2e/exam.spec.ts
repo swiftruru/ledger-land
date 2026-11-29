@@ -15,7 +15,7 @@
 // 不存在的題庫是「沒有這個題庫」；問老師頁一個題庫一區；徽章頁一個題庫一區。
 // 題目內容從建置好的快照讀（content-manifest 的 handouts 與講義檔），測試不寫死任何講義文字。
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { waitForApp, waitForSw } from './helpers.ts';
+import { badgeTotals, waitForApp, waitForSw } from './helpers.ts';
 
 interface Deck {
   id: string;
@@ -1234,7 +1234,7 @@ test.describe('期中考苦練', () => {
     await expect(page.getByTestId('exam-badge-readDeck')).toContainText('（已取得）');
     await expect(page.locator('.ll-exam-badges__item[data-state="done"]')).toHaveCount(1);
     await expect(page.getByTestId('exam-badge-toasts')).not.toContainText('取得苦練徽章');
-    // 徽章頁：苦練徽章自己一區、自己算 1／6；上面摘要卡的總數是章節、特別、苦練三類的合計，所以是 1／21
+    // 徽章頁：苦練徽章一題庫一區、自己算 1／6；上面摘要卡的總數是章節、特別、各題庫苦練徽章的合計（helpers 的 badgeTotals）
     await page.getByTestId('exam-badges-link').click();
     await waitForApp(page);
     // 一個題庫一區（2026-11-29），區標題是題庫的名稱
@@ -1246,7 +1246,7 @@ test.describe('期中考苦練', () => {
     await expect(group.locator('[data-exam-badge="readDeck"]')).toContainText('取得');
     await expect(group.locator('[data-exam-badge="mockPass"]')).toHaveAttribute('data-state', 'locked');
     await expect(group.locator('[data-exam-badge="mockPass"]')).toContainText('一次 30 題以上的模擬考答對 80% 以上');
-    await expect(page.locator('.ll-badges__count')).toContainText('已取得 1／21 枚');
+    await expect(page.locator('.ll-badges__count')).toContainText(`已取得 1／${(await badgeTotals(request)).total} 枚`);
   });
 
   test('模擬考：設定會記住、作答中沒有回饋、上一題與改選、交卷確認、成績與逐題清單、算進紀錄；noindex', async ({ page, request }) => {
