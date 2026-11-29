@@ -34,6 +34,7 @@ import { useLocale } from '../../lib/useLocale.ts';
 import { HandoutQuestionReadout } from './HandoutQuestionReadout.tsx';
 import { excerptOf, highlightOf, matchesTerms, type SearchIndex } from './search.ts';
 import { bankPath } from './bank.ts';
+import { deckCodeLabel, deckName, positionLabel } from './deck-label.ts';
 import { ALL_SCOPE, lastIn, orderOf, readCountOf, resumeTarget, visibleIds, type BrowsePos, type ShowFilter } from './reading.ts';
 
 export interface BrowseListProps {
@@ -167,8 +168,22 @@ export function BrowseList({
     setNote({ n: ++noteSeq.current, count, undo });
   };
 
-  // 和苦練首頁同一則訊息（佔位符要一樣，所以傳整個物件進來）
-  const deckCode = (d: { code: string }) => t({ id: 'exam.deck.code', message: `講義 ${d.code}` });
+  // 和苦練首頁同一則訊息（deck-label.ts）；考卷（2026-11-30）沒有「講義 N」，回 null
+  const deckCode = (d: (typeof decks)[number]) => deckCodeLabel(t, d);
+  /** 講義的標題：「講義 N 名稱」，考卷只有名稱 */
+  const deckHeading = (d: (typeof decks)[number]) => {
+    const code = deckCode(d);
+    return (
+      <>
+        {code !== null && (
+          <>
+            <span className="ll-num">{code}</span>{' '}
+          </>
+        )}
+        <span lang="zh-TW">{d.title}</span>
+      </>
+    );
+  };
   const countText = (done: number, total: number) => {
     const a = n(done);
     const b = n(total);
@@ -180,9 +195,9 @@ export function BrowseList({
     const b = n(total);
     return t({ id: 'exam.browse.count.short', message: `已讀 ${a}／${b}`, comment: '背題瀏覽：段落標題右邊的已讀數（短版）；數字已格式化' });
   };
-  const scopeCode = scopeDeck?.code ?? '';
+  const scopeName = scopeDeck ? deckName(t, scopeDeck) : '';
   const resetLabel = scopeDeck
-    ? t({ id: 'exam.browse.reset.deck', message: `把講義 ${scopeCode} 改回未讀`, comment: '背題瀏覽：重設一份講義的已讀；scopeCode 是講義編號' })
+    ? t({ id: 'exam.browse.reset.deck', message: `把${scopeName} 改回未讀`, comment: '背題瀏覽：重設一份講義或考卷的已讀；scopeName 是「講義 N」或考卷的名稱' })
     : t({ id: 'exam.browse.reset.all', message: '全部改回未讀', comment: '背題瀏覽：重設全部題目的已讀' });
   const readCountText = n(readCount);
   const noteCount = n(note?.count ?? 0);
@@ -235,7 +250,7 @@ export function BrowseList({
                 value: ALL_SCOPE,
                 label: t({ id: 'exam.browse.deck.all', message: `全部 ${n(index.questionCount)}`, comment: '背題瀏覽頁的講義篩選：全部；count 已格式化' }),
               },
-              ...decks.map((d) => ({ value: d.id, label: <span className="ll-num">{d.code}</span>, ariaLabel: deckCode(d) })),
+              ...decks.map((d) => ({ value: d.id, label: <span className="ll-num">{d.code}</span>, ariaLabel: deckCode(d) ?? d.title })),
             ]}
           />
         </div>
@@ -277,7 +292,11 @@ export function BrowseList({
                 : target.kind === 'resume'
                   ? t({ id: 'exam.browse.resume.title', message: '接著讀', comment: '背題瀏覽的開始卡：讀過一些' })
                   : scopeDeck
-                    ? t({ id: 'exam.browse.done.deck', message: `講義 ${scopeCode} 都讀完了`, comment: '背題瀏覽：一份講義全部已讀' })
+                    ? t({
+                        id: 'exam.browse.done.deck',
+                        message: `${scopeName} 都讀完了`,
+                        comment: '背題瀏覽：一份講義或考卷全部已讀；scopeName 是「講義 N」或考卷的名稱',
+                      })
                     : t({ id: 'exam.browse.done.all', message: '全部都讀完了', comment: '背題瀏覽：全部題目已讀' })}
             </h2>
             {target.kind === 'start' && (
@@ -291,8 +310,12 @@ export function BrowseList({
             )}
             {target.kind === 'resume' && targetQuestion && (
               <p className="ll-exam-hero__note" data-testid="exam-browse-resume-where">
-                <span className="ll-num">{targetDeck ? deckCode(targetDeck) : null}</span>
-                {'　'}
+                {targetDeck && deckCode(targetDeck) !== null && (
+                  <>
+                    <span className="ll-num">{deckCode(targetDeck)}</span>
+                    {'　'}
+                  </>
+                )}
                 <span lang="zh-TW">{targetSection?.title}</span>
                 {'　'}
                 <strong lang="zh-TW">{targetQuestion.topic}</strong>
@@ -370,7 +393,7 @@ export function BrowseList({
           return (
             <section key={d.id} aria-labelledby={`ll-exam-browse-${d.id}`} data-testid={`exam-browse-deck-${d.id}`}>
               <h2 id={`ll-exam-browse-${d.id}`} className="ll-exam-browse__deck">
-                <span className="ll-num">{deckCode(d)}</span> <span lang="zh-TW">{d.title}</span>
+                {deckHeading(d)}
               </h2>
               {scope === ALL_SCOPE && (
                 <div className="ll-exam-deck__progress">
@@ -496,9 +519,7 @@ export function BrowseList({
         <div className="ll-exam-browse__print" data-testid="exam-browse-print-sheet">
           {shown.map((d) => (
             <section key={d.id}>
-              <h2 className="ll-exam-browse__deck">
-                <span className="ll-num">{deckCode(d)}</span> <span lang="zh-TW">{d.title}</span>
-              </h2>
+              <h2 className="ll-exam-browse__deck">{deckHeading(d)}</h2>
               {d.sections.map((s) => (
                 <div key={s.id}>
                   <h3 className="ll-exam-browse__section">
@@ -510,12 +531,7 @@ export function BrowseList({
                     const q = questions.get(id);
                     return q ? (
                       <article key={id} className="ll-exam-browse__item" data-testid="exam-browse-item">
-                        <HandoutQuestionReadout
-                          q={q}
-                          heading="h4"
-                          hideAnswer={hide}
-                          source={<span className="ll-num">{t({ id: 'exam.q.slide', message: `第 ${n(q.slide)} 頁` })}</span>}
-                        />
+                        <HandoutQuestionReadout q={q} heading="h4" hideAnswer={hide} source={<span className="ll-num">{positionLabel(t, n, d, q)}</span>} />
                       </article>
                     ) : null;
                   })}

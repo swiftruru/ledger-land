@@ -5,16 +5,18 @@ import { useLingui } from '@lingui/react/macro';
 import { useEffect, useState, type ReactNode } from 'react';
 import { formatNumber } from '@ledgerland/i18n';
 import { ArrowRightIcon, Badge, Button, Card, CaretLeftIcon, CaretRightIcon, CheckIcon, IconButton, PlayIcon, ProgressBar, Switch } from '@ledgerland/web-ui';
-import type { HandoutQuestionSnapshot } from '../../lib/content.ts';
+import type { HandoutDeckEntry, HandoutQuestionSnapshot } from '../../lib/content.ts';
 import { useLocale } from '../../lib/useLocale.ts';
 import { FormulaPills, type FormulasOfQuestion } from '../formulas/FormulaPills.tsx';
+import { deckCodeLabel, positionLabel } from './deck-label.ts';
 import { HandoutQuestionReadout } from './HandoutQuestionReadout.tsx';
 
 export interface BrowseReaderProps {
   q: HandoutQuestionSnapshot;
   /** 題目對相關公式（「相關公式」膠囊，2026-11-07） */
   formulas: FormulasOfQuestion;
-  deckCode: string;
+  /** 這一題所屬的講義（來源列的「講義 N」與「第 N 頁」；考卷只有名稱與「第 N 題」，2026-11-30）；找不到時是 null */
+  deck: HandoutDeckEntry | null;
   sectionTitle: string;
   /** 來源列最後的角色標籤（RoleTag；期中考沒有角色時是 null，2026-11-29） */
   roleTag?: ReactNode;
@@ -38,16 +40,17 @@ export interface BrowseReaderProps {
   onUnread: () => void;
   listHref: string;
   /** 範圍是一份講義時的編號；全部時是 null */
-  scopeDeckCode: string | null;
+  /** 範圍是一份講義或考卷時它的稱呼（deckName：「講義 N」或考卷的 title）；全部時 null */
+  scopeDeckName: string | null;
   /** 範圍是一份講義而且後面還有一份時：下一份的編號與清單網址 */
-  nextDeck: { code: string; href: string } | null;
+  nextDeck: { name: string; href: string } | null;
   practiseHref: string;
 }
 
 export function BrowseReader({
   q,
   formulas,
-  deckCode,
+  deck,
   sectionTitle,
   roleTag,
   position,
@@ -65,7 +68,7 @@ export function BrowseReader({
   onRead,
   onUnread,
   listHref,
-  scopeDeckCode,
+  scopeDeckName,
   nextDeck,
   practiseHref,
 }: BrowseReaderProps) {
@@ -81,22 +84,25 @@ export function BrowseReader({
     document.getElementById(ended ? 'll-exam-reader-end' : 'll-exam-reader-title')?.focus({ preventScroll: true });
   }, [ended]);
 
-  const deck = { code: deckCode };
   const a = n(readCount);
   const b = n(total);
   const countText = t({ id: 'exam.browse.count', message: `已讀 ${a}／${b} 題`, comment: '背題瀏覽：某個範圍讀完幾題；數字已格式化' });
   const listLabel = t({ id: 'exam.browse.toList', message: '回清單', comment: '背題瀏覽的閱讀頁：回到題目清單' });
 
   if (ended) {
-    const scopeCode = scopeDeckCode ?? '';
-    const nextCode = nextDeck?.code ?? '';
+    const scopeName = scopeDeckName ?? '';
+    const nextName = nextDeck?.name ?? '';
     return (
       <Card as="section" className="ll-exam-hero" aria-labelledby="ll-exam-reader-end" data-testid="exam-reader-end">
         <h2 id="ll-exam-reader-end" className="ll-exam-hero__title" tabIndex={-1}>
           {readCount < total
             ? t({ id: 'exam.browse.end.partial', message: '讀到最後一題了', comment: '背題瀏覽的結束卡：到了範圍的最後一題，但還有題沒讀' })
-            : scopeDeckCode !== null
-              ? t({ id: 'exam.browse.done.deck', message: `講義 ${scopeCode} 都讀完了`, comment: '背題瀏覽：一份講義全部已讀' })
+            : scopeDeckName !== null
+              ? t({
+                  id: 'exam.browse.done.deck',
+                  message: `${scopeName} 都讀完了`,
+                  comment: '背題瀏覽：一份講義或考卷全部已讀；scopeName 是「講義 N」或考卷的名稱',
+                })
               : t({ id: 'exam.browse.done.all', message: '全部都讀完了', comment: '背題瀏覽：全部題目已讀' })}
         </h2>
         <div className="ll-exam-hero__progress">
@@ -109,7 +115,11 @@ export function BrowseReader({
           </Button>
           {nextDeck && (
             <Button size="md" iconEnd={<ArrowRightIcon />} href={nextDeck.href}>
-              {t({ id: 'exam.browse.end.next', message: `接著讀講義 ${nextCode}`, comment: '背題瀏覽的結束卡：去下一份講義的清單；nextCode 是講義編號' })}
+              {t({
+                id: 'exam.browse.end.next',
+                message: `接著讀${nextName}`,
+                comment: '背題瀏覽的結束卡：去下一份講義或考卷的清單；nextName 是「講義 N」或考卷的名稱',
+              })}
             </Button>
           )}
           <Button size="md" icon={<PlayIcon />} href={practiseHref}>
@@ -157,9 +167,9 @@ export function BrowseReader({
           hideAnswer={hidden}
           source={
             <>
-              <span className="ll-num">{t({ id: 'exam.deck.code', message: `講義 ${deck.code}` })}</span>
+              {deck !== null && deckCodeLabel(t, deck) !== null && <span className="ll-num">{deckCodeLabel(t, deck)}</span>}
               <span lang="zh-TW">{sectionTitle}</span>
-              <span className="ll-num">{t({ id: 'exam.q.slide', message: `第 ${n(q.slide)} 頁` })}</span>
+              <span className="ll-num">{positionLabel(t, n, deck ?? { sections: [] }, q)}</span>
               {roleTag}
             </>
           }

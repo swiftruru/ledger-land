@@ -22,6 +22,7 @@ import { badgeTotals, waitForApp, waitForSw } from './helpers.ts';
 
 interface Deck {
   id: string;
+  order: number;
   code: string;
   title: string;
   questionCount: number;
@@ -1664,8 +1665,8 @@ test.describe('期末考苦練的介面', () => {
     await clearAll(page);
     await page.goto(`${FINAL}/`);
     await waitForApp(page);
-    // 首頁：標題「依交易分類練」、一類一張卡依序、沒有頂層的講義清單與講義卡（角色卡也用講義卡的 class，所以只數分類卡）
-    await expect(page.getByRole('heading', { level: 2, name: '依交易分類練' })).toBeVisible();
+    // 首頁：標題「依分類練」、一類一張卡依序、沒有頂層的講義清單與講義卡（角色卡也用講義卡的 class，所以只數分類卡）
+    await expect(page.getByRole('heading', { level: 2, name: '依分類練' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: '各份講義' })).toHaveCount(0);
     const cards = page.locator('.ll-exam-deck[data-testid^="exam-group-"]');
     await expect(cards).toHaveCount(groups.length);
@@ -1744,6 +1745,69 @@ test.describe('期末考苦練的介面', () => {
     await page.getByTestId('exam-browse-go').click();
     await expect(page.locator('.ll-exam-q__source')).toContainText(`講義 ${d9.code}`);
     await expect(page.locator('.ll-exam-q__source')).toContainText(d9.title);
+  });
+
+  test('考卷稱「考卷」不稱「講義」：首頁那一類寫「N 份考卷」與「各份考卷」、列只有名稱；練習頁的標題只有名稱；背題瀏覽的標題與來源列是名稱加「第 N 題」；模擬考的膠囊排在講義後面、可讀名稱與選了之後寫的都是名稱', async ({
+    page,
+    request,
+  }) => {
+    const idx = await index(request, 'final');
+    const decks = [...idx.decks].sort((a, b) => a.order - b.order);
+    const papers = decks.filter((d) => d.source === 'csv');
+    test.skip(papers.length === 0, '期末題庫還沒有老師的考卷（manifest 的 source 是 csv 的講義）時不跑');
+    // 考卷自成一類，而且排在講義之後
+    const group = idx.groups!.find((g) => g.deckIds.every((id) => papers.some((p) => p.id === id)))!;
+    expect(group.deckIds).toHaveLength(papers.length);
+    const handoutCount = decks.length - papers.length;
+    for (const [i, p] of papers.entries()) expect(decks.indexOf(p)).toBe(handoutCount + i);
+    const a = papers[0]!;
+    const aQuestions = await deckQuestions(request, a);
+    const aFirst = aQuestions.get(a.sections[0]!.questionIds[0]!)!;
+    await clearAll(page);
+    await page.goto(`${FINAL}/`);
+    await waitForApp(page);
+    // 分類卡：小標寫考卷、展開列是「各份考卷」、每列只有名稱，沒有「講義」兩個字
+    const groupCard = page.getByTestId(`exam-group-${group.id}`);
+    await expect(page.getByTestId(`exam-group-decks-${group.id}`)).toHaveText(`${papers.length} 份考卷，${group.questionCount} 題`);
+    await expect(groupCard.getByText('各份講義')).toHaveCount(0);
+    await groupCard.getByText('各份考卷').click();
+    for (const p of papers) {
+      const row = groupCard.getByTestId(`exam-deck-${p.id}`);
+      await expect(row).toContainText(p.title);
+      await expect(row).not.toContainText('講義');
+      await expect(row).toHaveAttribute('href', new RegExp(`${FINAL}/${p.id}/$`));
+    }
+    // 講義那幾類照舊
+    await expect(page.getByTestId('exam-group-decks-g1')).toContainText('份講義');
+    // 練習頁：標題只有名稱
+    await page.goto(`${FINAL}/${a.id}/`);
+    await waitForApp(page);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(a.title);
+    await expect(card(page)).toContainText(`第 1 題，共 ${a.questionCount} 題`);
+    // 背題瀏覽：清單的標題只有名稱；閱讀頁的來源列是名稱加「第 1 題」，不是頁次
+    await page.goto(`${FINAL}/browse/?deck=${a.id}`);
+    await waitForApp(page);
+    await expect(page.getByRole('radiogroup', { name: '要看哪一份講義' }).getByRole('radio', { name: a.title })).toBeChecked();
+    await expect(page.getByTestId(`exam-browse-deck-${a.id}`).getByRole('heading', { level: 2 })).toHaveText(a.title);
+    await page.getByTestId('exam-browse-go').click();
+    await expect(page.getByTestId('exam-reader')).toHaveAttribute('data-question', aFirst.id);
+    const source = page.locator('.ll-exam-q__source');
+    await expect(source).toContainText(a.title);
+    await expect(source).toContainText('第 1 題');
+    await expect(source).not.toContainText('講義');
+    await expect(source).not.toContainText('頁');
+    // 模擬考：膠囊寫卷別、排在講義後面；可讀名稱是考卷的名稱；選了之後下面寫的也是名稱
+    await page.goto(`${FINAL}/mock/`);
+    await waitForApp(page);
+    const radios = scopeGroup(page).getByRole('radio');
+    await expect(radios).toHaveCount(decks.length + 1);
+    for (const [i, p] of papers.entries()) {
+      await expect(radios.nth(handoutCount + 1 + i)).toHaveText(p.code);
+      await expect(radios.nth(handoutCount + 1 + i)).toHaveAccessibleName(p.title);
+    }
+    await radios.nth(handoutCount + 1).click();
+    await expect(page.getByTestId('exam-mock-scope-name')).toHaveText(a.title);
+    await expect(page.getByTestId('exam-mock-scope-name')).not.toContainText('講義');
   });
 
   test('依角色練：五個角色每題恰好屬於一個；首頁的角色卡一角色一列、進度句、連到 /exam/final/r1/；練一個角色的標題是「角色：名稱」、題數是這個角色的；期中考沒有角色卡', async ({

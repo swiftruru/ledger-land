@@ -43,6 +43,7 @@ import { ExamBadgeToast } from '../features/badges/ExamBadgeToast.tsx';
 import { useExamBadgeText } from '../features/badges/exam-text.ts';
 import { bankPath, bankStates, MIDTERM_BANK, runKey } from '../features/exam/bank.ts';
 import { useBankText } from '../features/exam/bank-text.ts';
+import { deckCodeLabel, isPaperDeck } from '../features/exam/deck-label.ts';
 import { getExamDb, type QuestionState } from '../features/exam/db.ts';
 import { scheduleHandoutPrefetch } from '../features/exam/prefetch.ts';
 import { COUNT_OPTIONS, DEFAULT_RANDOM_COUNT, type CountOption } from '../features/exam/options.ts';
@@ -227,17 +228,23 @@ function BankHome() {
       message: `練過 ${n(ds.practised)}／${n(ds.total)}，熟練 ${n(ds.mastered)}`,
       comment: '講義列的進度（短版）：作答練過幾題／共幾題、熟練幾題；數字已格式化',
     });
-  /** 一份講義一列：編號加名稱、短版進度句、點了就練這份（有分類時放在分類卡裡，沒有分類時放在頂層的清單） */
+  /** 一份講義一列：編號加名稱、短版進度句、點了就練這份（有分類時放在分類卡裡，沒有分類時放在頂層的清單）；考卷（2026-11-30）只寫名稱，不加「講義 N」 */
   const deckRow = (d: (typeof decks)[number]) => {
     const ids = d.sections.flatMap((s) => s.questionIds);
     const ds = statsOf(ids, states);
+    const code = deckCodeLabel(t, d);
     return (
       <NavRow
         key={d.id}
         icon={<BookIcon />}
         title={
           <>
-            <span className="ll-num">{t({ id: 'exam.deck.code', message: `講義 ${d.code}` })}</span> <span lang="zh-TW">{d.title}</span>
+            {code !== null && (
+              <>
+                <span className="ll-num">{code}</span>{' '}
+              </>
+            )}
+            <span lang="zh-TW">{d.title}</span>
           </>
         }
         description={
@@ -573,7 +580,7 @@ function BankHome() {
 
       <h2 className="ll-exam-decks">
         {groups.length > 0
-          ? t({ id: 'exam.groups.title', message: '依交易分類練', comment: '苦練首頁：分類卡上面的標題（期末考的講義依交易性質分成六類）' })
+          ? t({ id: 'exam.groups.title', message: '依分類練', comment: '苦練首頁：分類卡上面的標題（期末考的講義依交易性質分成六類，加上期中考複習一類）' })
           : t({ id: 'exam.decks.title', message: '各份講義', comment: '苦練首頁：講義卡上面的標題；分類卡裡列出各份講義的展開列也用這個' })}
       </h2>
       {/* 有分類的題庫（期末考，2026-11-29）：一類一張卡，整類可以一起練，各份講義收在展開列裡（18 張講義卡在手機上佔三千多 px）。
@@ -584,14 +591,22 @@ function BankHome() {
         const gs = statsOf(ids, states);
         const deckCount = n(groupDecks.length);
         const questionCount = n(ids.length);
+        // 整類都是考卷（期中考複習那一類，2026-11-30）：小標與展開列都稱「考卷」
+        const papers = groupDecks.length > 0 && groupDecks.every(isPaperDeck);
         return (
           <Card as="section" key={g.id} className="ll-exam-deck" aria-labelledby={`ll-exam-group-${g.id}`} data-testid={`exam-group-${g.id}`}>
             <p className="ll-exam-deck__code ll-num" data-testid={`exam-group-decks-${g.id}`}>
-              {t({
-                id: 'exam.group.counts',
-                message: `${deckCount} 份講義，${questionCount} 題`,
-                comment: '分類卡的小標：這一類有幾份講義、共幾題；數字已格式化',
-              })}
+              {papers
+                ? t({
+                    id: 'exam.group.counts.papers',
+                    message: `${deckCount} 份考卷，${questionCount} 題`,
+                    comment: '分類卡的小標：這一類全是老師的考卷時，有幾份考卷、共幾題；數字已格式化',
+                  })
+                : t({
+                    id: 'exam.group.counts',
+                    message: `${deckCount} 份講義，${questionCount} 題`,
+                    comment: '分類卡的小標：這一類有幾份講義、共幾題；數字已格式化',
+                  })}
             </p>
             <h3 id={`ll-exam-group-${g.id}`} className="ll-exam-deck__title" lang="zh-TW">
               {g.title}
@@ -607,7 +622,15 @@ function BankHome() {
                 {t({ id: 'exam.group.practise', message: '練這一類', comment: '分類卡的按鈕：把這一類的講義一起練' })}
               </Button>
             </div>
-            <Disclosure summary={t({ id: 'exam.decks.title', message: '各份講義' })} variant="plain" className="ll-exam-deck__sections">
+            <Disclosure
+              summary={
+                papers
+                  ? t({ id: 'exam.decks.papers', message: '各份考卷', comment: '分類卡裡列出各份考卷的展開列（整類都是老師的考卷時）' })
+                  : t({ id: 'exam.decks.title', message: '各份講義' })
+              }
+              variant="plain"
+              className="ll-exam-deck__sections"
+            >
               <NavList>{groupDecks.map(deckRow)}</NavList>
             </Disclosure>
           </Card>
@@ -626,9 +649,7 @@ function BankHome() {
           const ds = statsOf(ids, states);
           return (
             <Card as="section" key={d.id} className="ll-exam-deck" aria-labelledby={`ll-exam-deck-${d.id}`} data-testid={`exam-deck-${d.id}`}>
-              <p className="ll-exam-deck__code ll-num">
-                {t({ id: 'exam.deck.code', message: `講義 ${d.code}`, comment: '講義卡的小標；code 是講義編號，例如 0-1' })}
-              </p>
+              {deckCodeLabel(t, d) !== null && <p className="ll-exam-deck__code ll-num">{deckCodeLabel(t, d)}</p>}
               <h3 id={`ll-exam-deck-${d.id}`} className="ll-exam-deck__title" lang="zh-TW">
                 {d.title}
               </h3>

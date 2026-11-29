@@ -14,6 +14,7 @@ import { formatNumber } from '@ledgerland/i18n';
 import { Badge, BookIcon, Button, Card, Disclosure, ErrorState, HouseIcon, PlayIcon, RatioIcon, RetryIcon, TextLink, TopBar } from '@ledgerland/web-ui';
 import { bankStates, runKey } from '../features/exam/bank.ts';
 import { useBankText } from '../features/exam/bank-text.ts';
+import { deckCodeLabel } from '../features/exam/deck-label.ts';
 import { deviceClock } from '../features/exam/day.ts';
 import { getExamDb, nextState, type QuestionState } from '../features/exam/db.ts';
 import { HandoutQuestionCard } from '../features/exam/HandoutQuestionCard.tsx';
@@ -169,12 +170,17 @@ export default function ExamRun() {
       case 'deck':
       case 'section': {
         // 講義用名稱當標題、編號是前面的小字（2026-11-29：期末考 18 份都是一筆交易，只寫「講義 9」分不出是哪一筆）；
-        // 一份講義只有一段時（期末考的每一份）段就是整份，也顯示講義的名稱；有好幾段的講義才用段名
+        // 一份講義只有一段時（期末考的每一份）段就是整份，也顯示講義的名稱；有好幾段的講義才用段名。考卷（2026-11-30）只有名稱，沒有編號小字
         const deck = set.deck!;
         if (set.kind === 'section' && deck.sections.length > 1) return <span lang="zh-TW">{set.title}</span>;
+        const code = deckCodeLabel(t, deck);
         return (
           <>
-            <span className="ll-exam-deck__code ll-num">{t({ id: 'exam.deck.code', message: `講義 ${deck.code}` })}</span>{' '}
+            {code !== null && (
+              <>
+                <span className="ll-exam-deck__code ll-num">{code}</span>{' '}
+              </>
+            )}
             <span lang="zh-TW">{deck.title}</span>
           </>
         );
