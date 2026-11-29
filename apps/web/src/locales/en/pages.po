@@ -1426,6 +1426,27 @@ msgstr "Read"
 msgid "exam.browse.isRead"
 msgstr "Read"
 
+#. 講義卡與講義列的進度：背題瀏覽讀了幾題、作答練過幾題、熟練（連續答對兩次）幾題；數字已格式化
+#. js-lingui-explicit-id
+#. placeholder {0}: n(ids.filter((id) => readIds.has(id)).length)
+#. placeholder {1}: n(ds.total)
+#. placeholder {2}: n(ds.practised)
+#. placeholder {3}: n(ds.total)
+#. placeholder {4}: n(ds.mastered)
+#: src/pages/Exam.tsx
+msgid "exam.deck.counts"
+msgstr "Read {deckRead} of {deckTotal}, practised {deckPractised} of {deckTotal}, mastered {deckMastered}"
+
+#. 講義列的進度（短版）：背題瀏覽讀了幾題／共幾題、作答練過幾題、熟練幾題；數字已格式化
+#. js-lingui-explicit-id
+#. placeholder {0}: n(ids.filter((id) => readIds.has(id)).length)
+#. placeholder {1}: n(ds.total)
+#. placeholder {2}: n(ds.practised)
+#. placeholder {3}: n(ds.mastered)
+#: src/pages/Exam.tsx
+msgid "exam.deck.row.counts"
+msgstr "Read {0} of {1}, practised {2}, mastered {3}"
+
 #. 背題瀏覽：段落標題右邊的已讀數（短版）；數字已格式化
 #. js-lingui-explicit-id
 #: src/features/exam/BrowseList.tsx
@@ -1439,12 +1460,6 @@ msgstr "Read {a} of {b}"
 #: src/features/exam/BrowseReader.tsx
 msgid "exam.browse.count"
 msgstr "Read {a} of {b}"
-
-#. 講義卡的進度：背題瀏覽讀了幾題、作答練過幾題、熟練（連續答對兩次）幾題；數字已格式化
-#. js-lingui-explicit-id
-#: src/pages/Exam.tsx
-msgid "exam.deck.counts"
-msgstr "Read {deckRead} of {deckTotal}, practised {deckPractised} of {deckTotal}, mastered {deckMastered}"
 
 #. 苦練首頁第 1 步的進度；數字已格式化
 #. js-lingui-explicit-id

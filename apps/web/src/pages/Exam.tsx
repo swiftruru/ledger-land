@@ -50,7 +50,7 @@ import { getExamReadDb } from '../features/exam/read-db.ts';
 import { ALL_SCOPE, browseParams, lastIn, orderOf, resumeTarget, scopeOf } from '../features/exam/reading.ts';
 import { answerOf, isFinished, isMock, MOCK_KEY, summarise, type ExamRun } from '../features/exam/run.ts';
 import { allQuestionIds } from '../features/exam/sets.ts';
-import { stageOf, statsOf, unsureIdsOf, wrongStatsOf } from '../features/exam/stats.ts';
+import { stageOf, statsOf, unsureIdsOf, wrongStatsOf, type SetStats } from '../features/exam/stats.ts';
 import { recommendedStep, type ExamStep } from '../features/exam/steps.ts';
 import { useExamBank } from '../features/exam/useExamBank.ts';
 import { loadHandoutIndex, type HandoutManifestEntry } from '../lib/content.ts';
@@ -206,6 +206,23 @@ function BankHome() {
   const n = (x: number) => formatNumber(x, locale);
   const bankIndex = state.index;
   const decks = [...bankIndex.decks].sort((a, b) => a.order - b.order);
+  // 一段的講義一列、多段的講義一張卡（見下面「各份講義」）
+  const rowDecks = decks.filter((d) => d.sections.length === 1);
+  const cardDecks = decks.filter((d) => d.sections.length > 1);
+  /** 講義的進度句：背題瀏覽讀了幾題、作答練過幾題、熟練（連續答對兩次）幾題 */
+  const deckCounts = (ids: readonly string[], ds: SetStats): string =>
+    t({
+      id: 'exam.deck.counts',
+      message: `已讀 ${n(ids.filter((id) => readIds.has(id)).length)}／${n(ds.total)} 題，練過 ${n(ds.practised)}／${n(ds.total)} 題，熟練 ${n(ds.mastered)}`,
+      comment: '講義卡與講義列的進度：背題瀏覽讀了幾題、作答練過幾題、熟練（連續答對兩次）幾題；數字已格式化',
+    });
+  /** 講義列的進度句（短版，手機上一行放得下）：已讀幾題、練過幾題、熟練幾題 */
+  const deckRowCounts = (ids: readonly string[], ds: SetStats): string =>
+    t({
+      id: 'exam.deck.row.counts',
+      message: `已讀 ${n(ids.filter((id) => readIds.has(id)).length)}／${n(ds.total)}，練過 ${n(ds.practised)}，熟練 ${n(ds.mastered)}`,
+      comment: '講義列的進度（短版）：背題瀏覽讀了幾題／共幾題、作答練過幾題、熟練幾題；數字已格式化',
+    });
   const total = all.length;
   const totalText = n(total);
   // 讀題的進度與「接著讀」要去哪一題（這裡沒有載題庫，不比對答案版本，數字以背題瀏覽頁為準）
@@ -528,13 +545,37 @@ function BankHome() {
       </Card>
 
       <h2 className="ll-exam-decks">{t({ id: 'exam.decks.title', message: '各份講義', comment: '苦練首頁：講義卡上面的標題' })}</h2>
-      {decks.map((d) => {
+      {/* 只有一段的講義（期末考的 18 份）一份一列：點了就練這份；進度寫在說明。18 張卡在手機上佔三千多 px，列只要三分之一（2026-11-29）。
+          有好幾段的講義（期中考）仍是卡片，因為要列各段。 */}
+      {rowDecks.length > 0 && (
+        <NavList aria-label={t({ id: 'exam.decks.title', message: '各份講義' })} className="ll-exam-deck-rows" data-testid="exam-deck-rows">
+          {rowDecks.map((d) => {
+            const ids = d.sections.flatMap((s) => s.questionIds);
+            const ds = statsOf(ids, states);
+            return (
+              <NavRow
+                key={d.id}
+                icon={<BookIcon />}
+                title={
+                  <>
+                    <span className="ll-num">{t({ id: 'exam.deck.code', message: `講義 ${d.code}` })}</span> <span lang="zh-TW">{d.title}</span>
+                  </>
+                }
+                description={
+                  <span className="ll-num" data-testid={`exam-deck-count-${d.id}`}>
+                    {deckRowCounts(ids, ds)}
+                  </span>
+                }
+                href={href(`/${d.id}/`)}
+                data-testid={`exam-deck-${d.id}`}
+              />
+            );
+          })}
+        </NavList>
+      )}
+      {cardDecks.map((d) => {
         const ids = d.sections.flatMap((s) => s.questionIds);
         const ds = statsOf(ids, states);
-        const deckRead = n(ids.filter((id) => readIds.has(id)).length);
-        const deckTotal = n(ds.total);
-        const deckPractised = n(ds.practised);
-        const deckMastered = n(ds.mastered);
         return (
           <Card as="section" key={d.id} className="ll-exam-deck" aria-labelledby={`ll-exam-deck-${d.id}`} data-testid={`exam-deck-${d.id}`}>
             <p className="ll-exam-deck__code ll-num">
@@ -546,11 +587,7 @@ function BankHome() {
             <div className="ll-exam-deck__progress">
               <ProgressBar size="sm" value={ds.practised} max={ds.total || 1} />
               <span className="ll-exam-deck__count ll-num" data-testid={`exam-deck-count-${d.id}`}>
-                {t({
-                  id: 'exam.deck.counts',
-                  message: `已讀 ${deckRead}／${deckTotal} 題，練過 ${deckPractised}／${deckTotal} 題，熟練 ${deckMastered}`,
-                  comment: '講義卡的進度：背題瀏覽讀了幾題、作答練過幾題、熟練（連續答對兩次）幾題；數字已格式化',
-                })}
+                {deckCounts(ids, ds)}
               </span>
             </div>
             <div className="ll-exam-deck__actions">

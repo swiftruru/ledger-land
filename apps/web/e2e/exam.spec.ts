@@ -1639,9 +1639,14 @@ test.describe('期末考苦練的介面', () => {
     await clearAll(page);
     await page.goto(`${FINAL}/`);
     await waitForApp(page);
-    const deckCard = page.getByTestId('exam-deck-d9');
-    await expect(deckCard).toContainText(d9.title);
-    await expect(deckCard.getByText('各段分開練')).toHaveCount(0);
+    // 一段的講義在首頁是一列（不是卡）：編號加名稱、進度句、點了就練這份；沒有「各段分開練」
+    const deckRow = page.getByTestId('exam-deck-d9');
+    await expect(deckRow).toContainText(`講義 ${d9.code} ${d9.title}`);
+    await expect(deckRow).toHaveAttribute('href', new RegExp(`${FINAL}/d9/$`));
+    await expect(page.getByTestId('exam-deck-count-d9')).toHaveText(`已讀 0／${d9.questionCount}，練過 0，熟練 0`);
+    await expect(page.getByTestId('exam-deck-rows').locator('li')).toHaveCount(idx.decks.length);
+    await expect(deckRow.getByText('各段分開練')).toHaveCount(0);
+    await expect(page.locator('.ll-exam-deck')).toHaveCount(0);
     // 期中考的講義有好幾段，仍有「各段分開練」
     await page.goto(`${EXAM}/`);
     await waitForApp(page);
