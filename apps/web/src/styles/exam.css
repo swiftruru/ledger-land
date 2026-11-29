@@ -113,6 +113,12 @@
 .ll-exam-intro {
   margin-top: var(--ll-space-3);
 }
+/* 題號列右側（QuestionCard 的 meta）：角色標籤加「再試一次」或模擬考的倒數並排，放不下就換行靠右（2026-11-29） */
+.ll-exam-question .ll-question__meta {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ll-space-2);
+}
 /* 進度條至少留 8rem；右邊的文字放不下（手機上的「練過、熟練、答對率」）就換到下一行，不把進度條擠扁 */
 .ll-exam-hero__progress,
 .ll-exam-deck__progress {

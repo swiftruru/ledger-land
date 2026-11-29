@@ -17,6 +17,7 @@ import { useBankText } from '../features/exam/bank-text.ts';
 import { deviceClock } from '../features/exam/day.ts';
 import { getExamDb, nextState, type QuestionState } from '../features/exam/db.ts';
 import { HandoutQuestionCard } from '../features/exam/HandoutQuestionCard.tsx';
+import { RoleTag, roleTitleOf } from '../features/exam/RoleTag.tsx';
 import { HandoutQuestionReadout } from '../features/exam/HandoutQuestionReadout.tsx';
 import { DEFAULT_RANDOM_COUNT, limitOf, parseCount } from '../features/exam/options.ts';
 import { readExamShuffle } from '../features/exam/prefs.ts';
@@ -514,14 +515,20 @@ export default function ExamRun() {
           runId={retry ? `${run.runId}${slot.slice(qid.length)}` : run.runId}
           index={run.index + 1}
           total={run.questionIds.length}
-          {...(retry
+          {...(retry || roleTitleOf(state.index, q) !== null
             ? {
+                // 題號列右側：角色標籤（有角色的題庫，2026-11-29）加「再試一次」
                 meta: (
-                  <Badge kind="warning">
-                    <span data-testid="exam-retry-tag">
-                      {t({ id: 'exam.run.retryTag', message: '再試一次', comment: '練習頁題號列右側的標籤：這一題在這一輪答錯過，現在再出一次' })}
-                    </span>
-                  </Badge>
+                  <>
+                    <RoleTag index={state.index} q={q} />
+                    {retry && (
+                      <Badge kind="warning">
+                        <span data-testid="exam-retry-tag">
+                          {t({ id: 'exam.run.retryTag', message: '再試一次', comment: '練習頁題號列右側的標籤：這一題在這一輪答錯過，現在再出一次' })}
+                        </span>
+                      </Badge>
+                    )}
+                  </>
                 ),
               }
             : {})}
