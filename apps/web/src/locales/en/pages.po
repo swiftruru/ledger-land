@@ -518,6 +518,12 @@ msgstr "Practise by transaction type"
 msgid "exam.teacher.filter"
 msgstr "Filter by reason"
 
+#. 苦練首頁：角色卡上面的標題（期末考的題依利害關係人分五個角色）
+#. js-lingui-explicit-id
+#: src/pages/Exam.tsx
+msgid "exam.roles.title"
+msgstr "Practise by role"
+
 #. 背題瀏覽頁開頭的說明
 #. js-lingui-explicit-id
 #: src/features/exam/BrowseList.tsx
@@ -2293,6 +2299,12 @@ msgstr "You have answered every question. Once handed in you cannot change anyth
 msgid "badges.exam.practisedAll.cond"
 msgstr "Answer every question at least once"
 
+#. 角色卡的說明
+#. js-lingui-explicit-id
+#: src/pages/Exam.tsx
+msgid "exam.roles.intro"
+msgstr "Every question is one stakeholder's view of the transaction. Pick a role and practise that role's questions across all the handouts."
+
 #. 苦練徽章「錯題歸零」的取得條件
 #. js-lingui-explicit-id
 #: src/features/badges/exam-text.ts
@@ -3264,6 +3276,12 @@ msgstr "Replace: everything except preferences such as language and timer, favou
 #: src/pages/Backup.tsx
 msgid "backup.preview.replaceButton"
 msgstr "Replace current progress"
+
+#. 練習頁的標題：一個利害關係人角色的全部題；<0> 包住的 label 是角色名稱（只有中文）
+#. js-lingui-explicit-id
+#: src/pages/ExamRun.tsx
+msgid "exam.set.role"
+msgstr "Role: <0>{label}</0>"
 
 #. 苦練區回饋：解析是老師講義的原文
 #. 苦練區回饋：解析是老師講義的原文

@@ -22,6 +22,7 @@ import {
   CardsIcon,
   Disclosure,
   ErrorState,
+  HandshakeIcon,
   HouseIcon,
   NavList,
   NavRow,
@@ -211,6 +212,7 @@ function BankHome() {
   const cardDecks = decks.filter((d) => d.sections.length > 1);
   // 講義的分類（期末考依交易性質分六類；期中考沒有）：有分類時首頁是一類一張卡，講義列收在卡裡
   const groups = bankIndex.groups ?? [];
+  const roles = bankIndex.roles ?? [];
   /** 講義的進度句：背題瀏覽讀了幾題、作答練過幾題、熟練（連續答對兩次）幾題 */
   const deckCounts = (ids: readonly string[], ds: SetStats): string =>
     t({
@@ -675,6 +677,46 @@ function BankHome() {
             </Card>
           );
         })}
+
+      {/* 有角色的題庫（期末考，2026-11-29）：每一題是某個利害關係人對這筆交易的看法，分五個角色；一張卡列五個角色，點了就把
+          全部講義裡這個角色的題一起練（/exam/final/r1/）。卡沿用講義卡的 class，沒有自己的 CSS。 */}
+      {roles.length > 0 && (
+        <>
+          <h2 id="ll-exam-roles" className="ll-exam-decks">
+            {t({ id: 'exam.roles.title', message: '依角色練', comment: '苦練首頁：角色卡上面的標題（期末考的題依利害關係人分五個角色）' })}
+          </h2>
+          <Card as="section" className="ll-exam-deck" aria-labelledby="ll-exam-roles" data-testid="exam-roles">
+            <p className="ll-exam-hero__note">
+              {t({
+                id: 'exam.roles.intro',
+                message: '每一題都是某個利害關係人對這筆交易的看法。挑一個角度，把全部講義裡這個角色的題一起練。',
+                comment: '角色卡的說明',
+              })}
+            </p>
+            <div className="ll-exam-deck__sections">
+              <NavList>
+                {roles.map((r) => {
+                  const rs = statsOf(r.questionIds, states);
+                  return (
+                    <NavRow
+                      key={r.id}
+                      icon={<HandshakeIcon />}
+                      title={<span lang="zh-TW">{r.title}</span>}
+                      description={
+                        <span className="ll-num" data-testid={`exam-role-count-${r.id}`}>
+                          {deckRowCounts(rs)}
+                        </span>
+                      }
+                      href={href(`/${r.id}/`)}
+                      data-testid={`exam-role-${r.id}`}
+                    />
+                  );
+                })}
+              </NavList>
+            </div>
+          </Card>
+        </>
+      )}
 
       <div className="ll-exam-hero__actions">
         <Button size="sm" variant="quiet" iconEnd={<ArrowRightIcon />} href={site('/me/badges/')} data-testid="exam-badges-link">
