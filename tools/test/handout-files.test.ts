@@ -28,7 +28,7 @@ describe('handout-files（真實資料）', () => {
     expect(() => loadHandoutFiles('nope')).toThrow('少了');
   });
 
-  it('loadHandout：兩個題庫、零 issues、hq_ ID 跨題庫唯一、期中 307 題與期末 131 題收錄、只有期中有公式對照', () => {
+  it('loadHandout：兩個題庫、零 issues、hq_ ID 跨題庫唯一、期中 307 題與期末 211 題收錄（131 題講義加 80 題期中考考卷）、只有期中有公式對照', () => {
     const { handouts, issues } = loadHandout({ formulaIds: formulaIds() });
     expect(issues).toEqual([]);
     // 沒給公式 ID 時，對照檔指到的公式都算不存在（content:check 一定會給）
@@ -42,26 +42,35 @@ describe('handout-files（真實資料）', () => {
     expect(bank!.bank.questions.filter((q: { status: string }) => q.status === 'included')).toHaveLength(307);
     expect(bank!.links.links.length).toBeGreaterThan(0);
     expect(bank!.resolvedLinks.length).toBe(bank!.links.links.length);
-    // 期末（三批十八份）：131 題收錄、49 題財務指標類不收、7 題收錄但想請教；沒有公式對照
+    // 期末（三批十八份講義加 2026-11-30 的期中考兩份考卷）：211 題收錄、49 題財務指標類不收、7 題收錄但想請教；沒有公式對照
     expect(final!.bank.id).toBe('final');
-    expect(final!.bank.questions.filter((q: { status: string }) => q.status === 'included')).toHaveLength(131);
+    expect(final!.bank.questions.filter((q: { status: string }) => q.status === 'included')).toHaveLength(211);
     expect(final!.bank.questions.filter((q: { exclusion?: { reason: string } }) => q.exclusion?.reason === 'ratio')).toHaveLength(49);
     expect(final!.bank.questions.filter((q: { exclusion?: { reason: string } }) => q.exclusion?.reason === 'check')).toHaveLength(7);
     expect(final!.links.links).toHaveLength(0);
     // 期末的六類（2026-11-29）：每份講義恰好一類
     const groups = final!.decks.groups as { id: string; decks: string[] }[];
-    expect(groups.map((g) => g.id)).toEqual(['g1', 'g2', 'g3', 'g4', 'g5', 'g6']);
+    expect(groups.map((g) => g.id)).toEqual(['g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7']);
     expect(groups.flatMap((g) => g.decks).sort()).toEqual(final!.decks.decks.map((d: { id: string }) => d.id).sort());
     expect(bank!.decks.groups).toBeUndefined();
     // 期末的五個角色（2026-11-29）：每一題收錄的題都判得出角色（loadHandout 零 issues 已經保證），這裡看分布不要歪掉
     const roles = final!.decks.roles as { id: string; title: string; keywords: string[] }[];
     expect(roles.map((r) => r.id)).toEqual(['r1', 'r2', 'r3', 'r4', 'r5']);
-    const counts = roles.map(
-      (r) =>
-        final!.bank.questions.filter((q: { status: string; topic: string; scenario: string }) => q.status === 'included' && roleOfQuestion(q, roles) === r.id)
-          .length,
-    );
+    // 期中考兩份考卷（d19、d20，2026-11-30）不分角色：角色總和只算講義的 131 題
+    const skipRoles = new Set(final!.decks.decks.filter((d: { skipRoles?: true }) => d.skipRoles).map((d: { id: string }) => d.id));
+    expect([...skipRoles].sort()).toEqual(['d19', 'd20']);
+    const roleQuestions = final!.bank.questions.filter((q: { status: string; deck: string }) => q.status === 'included' && !skipRoles.has(q.deck));
+    const counts = roles.map((r) => roleQuestions.filter((q: { topic: string; scenario: string }) => roleOfQuestion(q, roles) === r.id).length);
     expect(counts.reduce((a, b) => a + b, 0)).toBe(131);
+    // 考卷：source csv、一段、各 40 題、都有 key、都收錄
+    for (const id of ['d19', 'd20']) {
+      const deck = final!.decks.decks.find((d: { id: string }) => d.id === id) as { source?: string; sections: unknown[] };
+      expect(deck.source).toBe('csv');
+      expect(deck.sections).toHaveLength(1);
+      const qs = final!.bank.questions.filter((q: { deck: string }) => q.deck === id) as { status: string; key?: string }[];
+      expect(qs).toHaveLength(40);
+      expect(qs.every((q) => q.status === 'included' && typeof q.key === 'string')).toBe(true);
+    }
     for (const c of counts) expect(c).toBeGreaterThanOrEqual(5);
     expect(bank!.decks.roles).toBeUndefined();
     const finalIds = final!.bank.questions.map((q: { id: string }) => q.id);

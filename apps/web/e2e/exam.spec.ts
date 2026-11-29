@@ -1580,7 +1580,7 @@ test.describe('期中考苦練', () => {
   });
 });
 
-// 期末考苦練特有的介面（2026-11-29，使用者在手機寬度走過一輪後挑出來的四件事）：這個題庫 18 份講義、每份只有一段、題目很長
+// 期末考苦練特有的介面（2026-11-29，使用者在手機寬度走過一輪後挑出來的四件事）：這個題庫 18 份講義加期中考兩份考卷（2026-11-30）、每份只有一段、題目很長
 test.describe('期末考苦練的介面', () => {
   const FINAL = '/exam/final';
   const scopeGroup = (page: Page) => page.getByRole('radiogroup', { name: '範圍' });
@@ -1595,7 +1595,7 @@ test.describe('期末考苦練的介面', () => {
     request,
   }) => {
     const idx = await index(request, 'final');
-    expect(idx.decks).toHaveLength(18);
+    expect(idx.decks).toHaveLength(20);
     const d9 = idx.decks.find((d) => d.id === 'd9')!;
     await page.setViewportSize({ width: 390, height: 844 });
     await clearAll(page);
@@ -1605,9 +1605,9 @@ test.describe('期末考苦練的介面', () => {
     // 40 題乘 90 秒是 60 分
     await expect(page.getByTestId('exam-mock-plan')).toHaveText('共 40 題，限時 60 分 0 秒，時間到自動交卷。');
     await expect(page.getByRole('radiogroup', { name: '每題時間' }).getByRole('radio', { name: '90 秒' })).toBeChecked();
-    await expect(scopeGroup(page).getByRole('radio')).toHaveCount(19);
+    await expect(scopeGroup(page).getByRole('radio')).toHaveCount(21);
     await expect.poll(() => columnsOf(scopeGroup(page)), { timeout: 5000 }).toBeGreaterThanOrEqual(3);
-    expect(await columnsOf(scopeGroup(page))).toBeLessThan(19);
+    expect(await columnsOf(scopeGroup(page))).toBeLessThan(21);
     expect(await fitsParent(scopeGroup(page))).toBe(true);
     await expect(page.getByTestId('exam-mock-scope-name')).toHaveCount(0);
     await scopeGroup(page)
@@ -1628,7 +1628,7 @@ test.describe('期末考苦練的介面', () => {
     await page.goto(`${FINAL}/browse/`);
     await waitForApp(page);
     const filter = page.getByRole('radiogroup', { name: '要看哪一份講義' });
-    await expect(filter.getByRole('radio')).toHaveCount(19);
+    await expect(filter.getByRole('radio')).toHaveCount(21);
     await expect.poll(() => columnsOf(filter), { timeout: 5000 }).toBeGreaterThanOrEqual(3);
     expect(await fitsParent(filter)).toBe(true);
     // 期中考三份：範圍一列放得下，沒有變成格子
@@ -1648,10 +1648,15 @@ test.describe('期末考苦練的介面', () => {
     const d9 = idx.decks.find((d) => d.id === 'd9')!;
     expect(d9.sections).toHaveLength(1);
     const qs = await deckQuestions(request, d9);
-    // 分類從 manifest 讀：六類、每份講義恰好屬於一類、g1 到 g6 依序
+    // 分類從 manifest 讀：七類（六類交易加期中考複習）、每份講義恰好屬於一類、g1 到 g7 依序
     const groups = idx.groups!;
-    expect(groups).toHaveLength(6);
-    expect(groups.map((g) => g.id)).toEqual(['g1', 'g2', 'g3', 'g4', 'g5', 'g6']);
+    expect(groups).toHaveLength(7);
+    expect(groups.map((g) => g.id)).toEqual(['g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7']);
+    // 第七類是期中考兩份考卷（source csv），80 題
+    const g7 = groups[6]!;
+    expect(g7.title).toBe('期中考複習');
+    expect(g7.deckIds.map((id) => idx.decks.find((d) => d.id === id)!.source)).toEqual(['csv', 'csv']);
+    expect(g7.questionCount).toBe(80);
     expect(groups.flatMap((g) => g.deckIds).sort()).toEqual(idx.decks.map((d) => d.id).sort());
     const g1 = groups[0]!;
     const g1Decks = g1.deckIds.map((id) => idx.decks.find((d) => d.id === id)!);
@@ -1810,13 +1815,14 @@ test.describe('期末考苦練的介面', () => {
     request,
   }) => {
     const idx = await index(request, 'final');
-    // 角色從 manifest 讀：五個、r1 到 r5 依序、每題恰好屬於一個角色（加總等於收錄的題數、沒有重複、都在講義裡）
+    // 角色從 manifest 讀：五個、r1 到 r5 依序、講義的每一題恰好屬於一個角色（加總等於講義的題數，不含期中考考卷；沒有重複、都在講義裡）
     const roles = idx.roles!;
     expect(roles).toHaveLength(5);
     expect(roles.map((r) => r.id)).toEqual(['r1', 'r2', 'r3', 'r4', 'r5']);
     const roleIds = roles.flatMap((r) => r.questionIds);
-    expect(roleIds).toHaveLength(idx.questionCount);
-    expect(new Set(roleIds).size).toBe(idx.questionCount);
+    const handoutCount = idx.decks.filter((d) => d.source !== 'csv').reduce((n, d) => n + d.questionCount, 0);
+    expect(roleIds).toHaveLength(handoutCount);
+    expect(new Set(roleIds).size).toBe(handoutCount);
     const inDecks = new Set(idx.decks.flatMap((d) => d.sections.flatMap((s) => s.questionIds)));
     for (const id of roleIds) expect(inDecks.has(id)).toBe(true);
     const r1 = roles[0]!;
@@ -1838,7 +1844,7 @@ test.describe('期末考苦練的介面', () => {
     // 角色卡在分類卡之後、「看全部徽章」之前
     const order = await page.evaluate(() => {
       const y = (sel: string) => document.querySelector(sel)!.getBoundingClientRect().top + window.scrollY;
-      return [y('[data-testid="exam-group-g6"]'), y('[data-testid="exam-roles"]'), y('[data-testid="exam-badges-link"]')];
+      return [y('[data-testid="exam-group-g7"]'), y('[data-testid="exam-roles"]'), y('[data-testid="exam-badges-link"]')];
     });
     expect(order[0]!).toBeLessThan(order[1]!);
     expect(order[1]!).toBeLessThan(order[2]!);

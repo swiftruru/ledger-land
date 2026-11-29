@@ -375,6 +375,11 @@ describe('多題庫（2026-11-29）', () => {
     );
     expect(isReservedBankId('r1')).toBe(true);
     expect(isReservedBankId('rate')).toBe(false);
+    // skipRoles（2026-11-30）：標了的講義不要求判得出角色；沒標的仍被擋
+    const noMatch = [{ id: 'r1', title: '沒人', keywords: ['不會出現的字'] }];
+    const skipped = { ...decks, roles: noMatch, decks: decks.decks.map((d) => ({ ...d, skipRoles: true as const })) } as typeof decks;
+    expect(validateHandout(skipped, ids, bank, 'midterm')).toEqual([]);
+    expect(messages(validateHandout(withRoles(noMatch), ids, bank, 'midterm'))).toContainEqual(expect.stringContaining('skipRoles'));
   });
 
   it('defaultReason：只能是不收的原因；pptx 講義不在 keep、沒個別排除的題一律套它（不需要 note），答案衝突的題例外', () => {

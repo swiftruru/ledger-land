@@ -2,7 +2,7 @@
 
 這個資料夾是陳彥宏老師「財務報表」講義的練習題原文，經老師同意（期中考三份講義 2026-11-04、期末考十八份講義 2026-11-28）收錄在網站的考試苦練區（`/exam/` 是題庫選擇頁，期中考在 `/exam/midterm/`、期末考在 `/exam/final/`）。它不是原創內容，不在 CC BY-SA 4.0 的範圍內，標示「經陳彥宏老師授權使用」；重用前要另外取得老師同意。做法與理由見 `docs/plan/08-content-admin.md` 的「講義題庫」一節與 `docs/plan/14-open-questions.md` 第 5.2 節。
 
-題庫可以有好幾個（2026-11-29 起）：`banks.json` 列出題庫 ID 與順序，每個題庫一個資料夾 `content/handout/<題庫 ID>/`。目前只有 `midterm`（期中考）；期末考 `final` 分批加入（依老師交代只收解讀類型的題，用下面的 `defaultReason` 與 `keep`）。題庫 ID 只能小寫字母開頭、含小寫字母與數字，而且不能用網址 `/exam/` 底下已經有的字（`all`、`wrong`、`unsure`、`teacher`、`mock`、`list`、`browse`、`history`，以及 `d1`、`d2s3` 這種講義或段的 ID）。
+題庫可以有好幾個（2026-11-29 起）：`banks.json` 列出題庫 ID 與順序，每個題庫一個資料夾 `content/handout/<題庫 ID>/`。目前有 `midterm`（期中考三份講義）與 `final`（期末考 18 份講義，加上 2026-11-30 起的 11 月 12 日期中考 A、B 兩份考卷，`source: "csv"`、`skipRoles`、自成一類「期中考複習」）；期末考 `final` 當初分批加入（依老師交代只收解讀類型的題，用下面的 `defaultReason` 與 `keep`）。題庫 ID 只能小寫字母開頭、含小寫字母與數字，而且不能用網址 `/exam/` 底下已經有的字（`all`、`wrong`、`unsure`、`teacher`、`mock`、`list`、`browse`、`history`，以及 `d1`、`d2s3` 這種講義或段的 ID）。
 
 | 檔案 | 內容 | 怎麼改 |
 | --- | --- | --- |

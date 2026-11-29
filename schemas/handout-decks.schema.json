@@ -137,6 +137,10 @@
           "items": {
             "$ref": "#/definitions/__schema2"
           }
+        },
+        "skipRoles": {
+          "type": "boolean",
+          "const": true
         }
       },
       "required": [
