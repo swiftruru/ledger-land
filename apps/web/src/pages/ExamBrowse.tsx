@@ -13,6 +13,7 @@ import type { ExamBadgeKey } from '../features/badges/exam.ts';
 import { ExamBadgeToast } from '../features/badges/ExamBadgeToast.tsx';
 import { useBankText } from '../features/exam/bank-text.ts';
 import { BrowseList } from '../features/exam/BrowseList.tsx';
+import { RoleTag } from '../features/exam/RoleTag.tsx';
 import { BrowseReader } from '../features/exam/BrowseReader.tsx';
 import { readExamBrowseHide, readExamBrowsePos, writeExamBrowseHide, writeExamBrowsePos } from '../features/exam/prefs.ts';
 import { getExamReadDb, type ReadMark } from '../features/exam/read-db.ts';
@@ -239,6 +240,7 @@ function Browse({ index, questions, initialMarks }: { index: HandoutManifestEntr
           formulas={formulasOf}
           deckCode={deck?.code ?? ''}
           sectionTitle={deck && deck.sections.length === 1 ? deck.title : (section?.title ?? '')}
+          roleTag={<RoleTag index={index} q={current} />}
           position={sequence.indexOf(current.id) + 1}
           positionTotal={sequence.length}
           posKind={posKind}

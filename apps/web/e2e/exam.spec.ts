@@ -1780,10 +1780,23 @@ test.describe('期末考苦練的介面', () => {
     await expect(h1).toHaveText(`角色：${r1.title}`);
     await expect(h1.locator('[lang="zh-TW"]')).toHaveText(r1.title);
     await expect(card(page)).toContainText(`第 1 題，共 ${r1.questionIds.length} 題`);
-    // 期中考沒有角色：沒有「依角色練」也沒有任何角色列
+    // 題目卡的題號列右側標出這一題的角色（練一個角色時每一題都是它）
+    await expect(card(page).getByTestId('exam-role-tag')).toHaveText(r1.title);
+    // 背題閱讀頁的來源列也標角色：講義 9 第一題的角色名是五個之一
+    await page.goto(`${FINAL}/browse/?deck=d9`);
+    await waitForApp(page);
+    await page.getByTestId('exam-browse-go').click();
+    const readerTag = page.locator('.ll-exam-q__source').getByTestId('exam-role-tag');
+    await expect(readerTag).toHaveCount(1);
+    expect(roles.map((r) => r.title)).toContain(await readerTag.textContent());
+    // 期中考沒有角色：沒有「依角色練」也沒有任何角色列；題目卡與閱讀頁也沒有標籤
     await page.goto(`${EXAM}/`);
     await waitForApp(page);
     await expect(page.getByRole('heading', { level: 2, name: '依角色練' })).toHaveCount(0);
     await expect(page.locator('[data-testid^="exam-role-"]')).toHaveCount(0);
+    await page.goto(`${EXAM}/d1s1/`);
+    await waitForApp(page);
+    await expect(card(page)).toContainText('第 1 題');
+    await expect(page.getByTestId('exam-role-tag')).toHaveCount(0);
   });
 });
