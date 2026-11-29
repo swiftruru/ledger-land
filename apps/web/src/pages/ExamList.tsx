@@ -9,6 +9,7 @@ import { formatNumber } from '@ledgerland/i18n';
 import { Badge, Button, Card, Disclosure, EmptyState, ErrorState, PlayIcon, ProgressBar, Segmented, TextLink, TopBar } from '@ledgerland/web-ui';
 import { bankStates } from '../features/exam/bank.ts';
 import { useBankText } from '../features/exam/bank-text.ts';
+import { deckCodeLabel, positionLabel } from '../features/exam/deck-label.ts';
 import { deviceClock } from '../features/exam/day.ts';
 import { getExamDb, type QuestionState } from '../features/exam/db.ts';
 import { HandoutQuestionReadout } from '../features/exam/HandoutQuestionReadout.tsx';
@@ -225,16 +226,24 @@ function List() {
             {t({ id: 'exam.list.weak.title', message: '最需要加強的地方', comment: '錯題複習清單頁第二張卡的小標：還沒熟練的錯題最多的段與公式' })}
           </h2>
           <ul className="ll-exam-weak" data-testid="exam-weak-sections">
-            {sections.map((a) => (
-              <li key={a.id}>
-                {/* 編號加名稱：有好幾段的講義寫段名（期中考，講義名稱太長）；只有一段的講義寫講義名稱（期末考每份只有一段，段名都一樣，分不出是哪一筆交易；2026-11-29） */}
-                <TextLink href={href(`/${a.id}/`)}>
-                  <span className="ll-num">{t({ id: 'exam.deck.code', message: `講義 ${a.deckCode ?? ''}` })}</span>{' '}
-                  <span lang="zh-TW">{(a.sectionCount ?? 1) > 1 ? a.title : (a.deckTitle ?? a.title)}</span>
-                </TextLink>
-                <span className="ll-exam-weak__count ll-num">{openCount(a.open)}</span>
-              </li>
-            ))}
+            {sections.map((a) => {
+              const code = deckCodeLabel(t, { code: a.deckCode ?? '', source: a.source });
+              return (
+                <li key={a.id}>
+                  {/* 編號加名稱：有好幾段的講義寫段名（期中考，講義名稱太長）；只有一段的講義寫講義名稱（期末考每份只有一段，段名都一樣，分不出是哪一筆交易；2026-11-29）；
+                      考卷（2026-11-30）只寫名稱 */}
+                  <TextLink href={href(`/${a.id}/`)}>
+                    {code !== null && (
+                      <>
+                        <span className="ll-num">{code}</span>{' '}
+                      </>
+                    )}
+                    <span lang="zh-TW">{(a.sectionCount ?? 1) > 1 ? a.title : (a.deckTitle ?? a.title)}</span>
+                  </TextLink>
+                  <span className="ll-exam-weak__count ll-num">{openCount(a.open)}</span>
+                </li>
+              );
+            })}
           </ul>
           {weakFormulaList.length > 0 && (
             <>
@@ -269,7 +278,12 @@ function List() {
         decks.map(({ deck, ids }) => (
           <section key={deck.id} aria-labelledby={`ll-exam-list-${deck.id}`} data-testid={`exam-list-deck-${deck.id}`}>
             <h2 id={`ll-exam-list-${deck.id}`} className="ll-exam-list__deck">
-              <span className="ll-num">{t({ id: 'exam.deck.code', message: `講義 ${deck.code}` })}</span> <span lang="zh-TW">{deck.title}</span>
+              {deckCodeLabel(t, deck) !== null && (
+                <>
+                  <span className="ll-num">{deckCodeLabel(t, deck)}</span>{' '}
+                </>
+              )}
+              <span lang="zh-TW">{deck.title}</span>
             </h2>
             {ids.map((id) => {
               const q = questions.get(id)!;
@@ -295,11 +309,7 @@ function List() {
                     q={q}
                     heading={false}
                     chosen={s.lastChosen ?? null}
-                    source={
-                      <span className="ll-num">
-                        {t({ id: 'exam.q.slide', message: `第 ${n(q.slide)} 頁`, comment: '唯讀題目的來源：講義的頁次（已格式化）' })}
-                      </span>
-                    }
+                    source={<span className="ll-num">{positionLabel(t, n, deck, q)}</span>}
                   >
                     <FormulaPills questionId={q.id} formulas={formulasOf} />
                   </HandoutQuestionReadout>

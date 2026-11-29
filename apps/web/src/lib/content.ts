@@ -97,10 +97,12 @@ export interface HandoutRoleEntry {
 export interface HandoutDeckEntry {
   id: string;
   order: number;
-  /** 講義在教材裡的編號，例如 0-1 */
+  /** 講義在教材裡的編號，例如 0-1；考卷是卷別，例如 A */
   code: string;
   title: string;
   questionCount: number;
+  /** 來源（2026-11-30）：pptx 是講義；csv 是老師的考卷（期中考 A、B 卷），介面稱「考卷」不稱「講義」，題目的位置寫第幾題不寫頁次。省略視為 pptx */
+  source?: 'pptx' | 'csv';
   sections: { id: string; title: string; questionIds: string[] }[];
   /** 這份講義收錄的題（HandoutDeckFile），路徑不含語系以外的前綴，和 files 一樣是 content/zh-TW/… */
   file: string;

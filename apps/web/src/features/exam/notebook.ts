@@ -30,6 +30,8 @@ export interface WeakArea {
   /** 段所屬講義的編號與標題（公式沒有） */
   deckCode?: string;
   deckTitle?: string;
+  /** 段所屬講義的來源（csv 是考卷，清單不寫「講義 N」；公式沒有） */
+  source?: 'pptx' | 'csv';
   /** 段所屬講義有幾段（只有一段時清單不必再寫段名；公式沒有） */
   sectionCount?: number;
   /** 還沒熟練的題數 */
@@ -76,6 +78,7 @@ export function weakSections(
         title: s.title,
         deckCode: d.code,
         deckTitle: d.title,
+        source: d.source,
         sectionCount: d.sections.length,
         ...tally(s.questionIds, states, clock),
         order: order++,
