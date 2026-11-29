@@ -20,7 +20,7 @@ import { createHash } from 'node:crypto';
 import { createCoreContext, defaultAccounts, defaultRatios } from '@ledgerland/core';
 import { storyFirstPaint } from './content-rules.mjs';
 import { LOCALES } from '@ledgerland/i18n';
-import { isUnscoredLevel, roleOfQuestion, splitHandout } from './content-schema-bridge.mjs';
+import { handoutSourceOf, isUnscoredLevel, roleOfQuestion, splitHandout } from './content-schema-bridge.mjs';
 
 export const SNAPSHOT_SCHEMA_VERSION = 3;
 
@@ -164,10 +164,12 @@ function questionSnapshot(q, compiled, answerRev) {
 function handoutEntry(handout, write) {
   const { decks, bank } = handout;
   const { included, review } = splitHandout(decks, bank);
-  /** 去掉審核欄位；有角色表時加上判定出的 role（2026-11-29） @param {any} q */
+  /** 不分角色的講義（decks.json 的 skipRoles，2026-11-30：期末題庫裡的期中考考卷） */
+  const skipRoles = new Set(decks.decks.filter((/** @type {any} */ d) => d.skipRoles).map((/** @type {any} */ d) => d.id));
+  /** 去掉審核欄位；有角色表時加上判定出的 role（2026-11-29；不分角色的講義不加） @param {any} q */
   const strip = (q) => {
     const { status: _s, exclusion: _e, ...rest } = q;
-    const role = decks.roles ? roleOfQuestion(q, decks.roles) : null;
+    const role = decks.roles && !skipRoles.has(q.deck) ? roleOfQuestion(q, decks.roles) : null;
     return role ? { ...rest, role } : rest;
   };
   /** @type {any[]} */
@@ -179,6 +181,8 @@ function handoutEntry(handout, write) {
       order: d.order,
       code: d.code,
       title: d.title,
+      // 來源（2026-11-30）：csv 是老師的考卷，網頁稱「考卷」不稱「講義」、位置寫「第 N 題」不寫「第 N 頁」
+      source: handoutSourceOf(d),
       questionCount: questions.length,
       sections: d.sections.map((/** @type {any} */ s) => ({
         id: s.id,
@@ -202,7 +206,7 @@ function handoutEntry(handout, write) {
     ? decks.roles.map((/** @type {any} */ r) => ({
         id: r.id,
         title: r.title,
-        questionIds: included.filter((q) => roleOfQuestion(q, decks.roles) === r.id).map((q) => q.id),
+        questionIds: included.filter((q) => !skipRoles.has(q.deck) && roleOfQuestion(q, decks.roles) === r.id).map((q) => q.id),
       }))
     : undefined;
   return {

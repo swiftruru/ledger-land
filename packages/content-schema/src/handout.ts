@@ -109,6 +109,8 @@ export const HandoutDeck = z
     sections: z.array(HandoutSection).min(1),
     /** 保留清單（只給 pptx 講義，不重複）：decks.json 有 defaultReason 時，列在這裡的題目投影片才收；沒列、也沒有個別排除的題一律套 defaultReason */
     keep: z.array(slide).optional(),
+    /** 這份講義的題不分角色（2026-11-30，期末題庫裡的期中考考卷）：題庫有 roles 時不要求它的題判得出角色，manifest 的 roles 與題目的 role 也不含它 */
+    skipRoles: z.literal(true).optional(),
   })
   .strict();
 /** 講義的來源（省略視為 pptx） */
@@ -284,9 +286,15 @@ export function validateHandout(decksData: unknown, idsData: unknown, bankData: 
       if (roleIds.has(r.id)) push(FILES.decks, `roles.${ri}.id`, `角色 ID 重複：${r.id}`);
       roleIds.add(r.id);
     });
+    const skipRoles = new Set(decks.decks.filter((d) => d.skipRoles).map((d) => d.id));
+    const deckSource = new Map(decks.decks.map((d) => [d.id, handoutSourceOf(d)]));
     bank.questions.forEach((q, qi) => {
-      if (q.status === 'included' && roleOfQuestion(q, decks.roles!) === null)
-        push(FILES.bank, `questions.${qi}`, `有角色表時每一題收錄的題都要判得出角色：${q.deck} 第 ${q.slide} 張（${q.topic}）沒有中任何關鍵字`);
+      if (q.status === 'included' && !skipRoles.has(q.deck) && roleOfQuestion(q, decks.roles!) === null)
+        push(
+          FILES.bank,
+          `questions.${qi}`,
+          `有角色表時每一題收錄的題都要判得出角色：${q.deck} 第 ${q.slide} ${deckSource.get(q.deck) === 'csv' ? '列' : '張'}（${q.topic}）沒有中任何關鍵字（不分角色的講義要設 skipRoles）`,
+        );
     });
   }
   /** 說明是否必填依規則表 */
