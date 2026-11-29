@@ -310,6 +310,55 @@ describe('sets 與 stats', () => {
     expect(resolveSet(grouped, 'd2', none)).toMatchObject({ kind: 'deck', questionIds: ['hq_g2222221', 'hq_g2222222'] });
   });
 
+  it('角色題組（r1）：題目是這個角色的、依講義順序（索引裡亂序也一樣），只載有題的講義；沒有角色的題庫與不存在的角色回 null', () => {
+    const none = { wrongIds: new Set<string>(), unsureIds: new Set<string>() };
+    const deck = (id: string, order: number, questionIds: string[]) => ({
+      id,
+      order,
+      code: `1-${order}`,
+      title: `講義${order}`,
+      questionCount: questionIds.length,
+      sections: [{ id: `${id}s1`, title: '整份', questionIds }],
+      file: `content/zh-TW/handout_${id}.x.json`,
+    });
+    const withRoles: HandoutManifestEntry = {
+      ...index,
+      id: 'final',
+      questionCount: 5,
+      decks: [deck('d1', 1, ['hq_r1111111', 'hq_r1111112']), deck('d2', 2, ['hq_r2222221', 'hq_r2222222']), deck('d3', 3, ['hq_r3333331'])],
+      roles: [
+        // 故意亂序：題組要照講義順序回來
+        { id: 'r1', title: '股東', questionIds: ['hq_r3333331', 'hq_r1111112', 'hq_r2222221'] },
+        { id: 'r2', title: '銀行', questionIds: ['hq_r2222222', 'hq_r1111111'] },
+      ],
+    };
+    expect(isSetId('r1')).toBe(true);
+    expect(isSetId('r12')).toBe(true);
+    expect(isSetId('r0')).toBe(false);
+    expect(isSetId('r')).toBe(false);
+    expect(isSetId('r1s1')).toBe(false);
+    expect(isDynamicSet('r1')).toBe(false);
+    expect(resolveSet(withRoles, 'r1', none)).toMatchObject({
+      kind: 'role',
+      deckIds: ['d1', 'd2', 'd3'],
+      questionIds: ['hq_r1111112', 'hq_r2222221', 'hq_r3333331'],
+      title: '股東',
+      role: { id: 'r1', title: '股東' },
+    });
+    // 第三份講義沒有 r2 的題：不載
+    expect(resolveSet(withRoles, 'r2', none)).toMatchObject({
+      kind: 'role',
+      deckIds: ['d1', 'd2'],
+      questionIds: ['hq_r1111111', 'hq_r2222222'],
+      title: '銀行',
+    });
+    expect(resolveSet(withRoles, 'r3', none)).toBeNull();
+    // 期中題庫沒有角色：r1 是合法的題組 ID 但找不到
+    expect(resolveSet(index, 'r1', none)).toBeNull();
+    // 角色不影響講義的題組
+    expect(resolveSet(withRoles, 'd2', none)).toMatchObject({ kind: 'deck', questionIds: ['hq_r2222221', 'hq_r2222222'] });
+  });
+
   it('會變動的題組只有錯過的與不熟的：每次進來都重新出題；其他題組沿用存下來的一輪', () => {
     expect(['wrong', 'unsure'].map(isDynamicSet)).toEqual([true, true]);
     expect(['all', 'd1', 'd1s2', 'formula:fm_abcdefgh', 'mock'].map(isDynamicSet)).toEqual([false, false, false, false, false]);

@@ -71,6 +71,9 @@ export interface HandoutManifestEntry {
   decks: HandoutDeckEntry[];
   /** 講義的分類（2026-11-29，期末題庫依交易性質分六類；期中沒有）：依顯示順序，每份講義恰好屬於一類；ID 形式 g1、g2，可以當題組 ID（/exam/final/g1/ 練整類） */
   groups?: HandoutGroupEntry[];
+  /** 利害關係人的角色（2026-11-29，期末題庫分五個角色；期中沒有）：每一題恰好屬於一個角色，questionIds 依講義順序；
+   *  ID 形式 r1、r2，可以當題組 ID（/exam/final/r1/ 練這個角色的全部題） */
+  roles?: HandoutRoleEntry[];
   /** 老師審核頁：不收的題（excluded）與照收但請老師確認的題（check）在同一檔 */
   review: { excluded: number; check: number; file: string };
 }
@@ -82,6 +85,13 @@ export interface HandoutGroupEntry {
   deckIds: string[];
   /** 這一類收錄的題數（各講義的 questionCount 加總） */
   questionCount: number;
+}
+
+export interface HandoutRoleEntry {
+  id: string;
+  title: string;
+  /** 這個角色的題（全部講義裡的），依講義順序 */
+  questionIds: string[];
 }
 
 export interface HandoutDeckEntry {
@@ -116,6 +126,8 @@ export interface HandoutQuestionSnapshot {
   /** 正解的字母；兩個以上就是任一正確（B/C 都對那一題） */
   answer: HandoutLetter[];
   explanation: string;
+  /** 這一題是哪個利害關係人的看法（HandoutManifestEntry.roles 的 ID，例如 r1）；只有有角色的題庫（期末）才有 */
+  role?: string;
 }
 export type HandoutLetter = 'A' | 'B' | 'C' | 'D' | 'E';
 

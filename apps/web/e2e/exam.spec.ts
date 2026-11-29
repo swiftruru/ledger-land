@@ -14,7 +14,8 @@
 // 題庫層（2026-11-29）：/exam/ 是題庫選擇頁，期中考的頁面都在 /exam/midterm/ 底下；舊網址（/exam/d1/、/exam/mock/、/en/exam/all/）轉到期中考底下並接續進度；
 // 不存在的題庫是「沒有這個題庫」；問老師頁一個題庫一區；徽章頁一個題庫一區。
 // 期末考苦練的介面（2026-11-29）：十八份講義的篩選與範圍排成好幾欄的格子、模擬考範圍下面寫講義名稱、練習頁與錯題清單用講義名稱、只有一段的講義不列各段、
-// 回饋面板寫出正解選項的全文、期末考模擬考每題預設 90 秒、首頁依交易性質分六類（一類一張可展開的卡，整類一起練 /exam/final/g1/）。
+// 回饋面板寫出正解選項的全文、期末考模擬考每題預設 90 秒、首頁依交易性質分六類（一類一張可展開的卡，整類一起練 /exam/final/g1/）、
+// 依利害關係人的角色練（一張卡五個角色，一個角色的題一起練 /exam/final/r1/）。
 // 題目內容從建置好的快照讀（content-manifest 的 handouts 與講義檔），測試不寫死任何講義文字。
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { badgeTotals, waitForApp, waitForSw } from './helpers.ts';
@@ -32,6 +33,8 @@ interface Index {
   decks: Deck[];
   /** 講義的分類（期末題庫才有，2026-11-29） */
   groups?: { id: string; title: string; deckIds: string[]; questionCount: number }[];
+  /** 利害關係人的角色（期末題庫才有，2026-11-29） */
+  roles?: { id: string; title: string; questionIds: string[] }[];
   review: { excluded: number; check: number; file: string };
 }
 interface Question {
@@ -1650,10 +1653,10 @@ test.describe('期末考苦練的介面', () => {
     await clearAll(page);
     await page.goto(`${FINAL}/`);
     await waitForApp(page);
-    // 首頁：標題「依交易分類練」、一類一張卡依序、沒有頂層的講義清單與講義卡
+    // 首頁：標題「依交易分類練」、一類一張卡依序、沒有頂層的講義清單與講義卡（角色卡也用講義卡的 class，所以只數分類卡）
     await expect(page.getByRole('heading', { level: 2, name: '依交易分類練' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: '各份講義' })).toHaveCount(0);
-    const cards = page.locator('.ll-exam-deck');
+    const cards = page.locator('.ll-exam-deck[data-testid^="exam-group-"]');
     await expect(cards).toHaveCount(groups.length);
     for (const [i, g] of groups.entries()) {
       await expect(cards.nth(i)).toHaveAttribute('data-testid', `exam-group-${g.id}`);
@@ -1730,5 +1733,57 @@ test.describe('期末考苦練的介面', () => {
     await page.getByTestId('exam-browse-go').click();
     await expect(page.locator('.ll-exam-q__source')).toContainText(`講義 ${d9.code}`);
     await expect(page.locator('.ll-exam-q__source')).toContainText(d9.title);
+  });
+
+  test('依角色練：五個角色每題恰好屬於一個；首頁的角色卡一角色一列、進度句、連到 /exam/final/r1/；練一個角色的標題是「角色：名稱」、題數是這個角色的；期中考沒有角色卡', async ({
+    page,
+    request,
+  }) => {
+    const idx = await index(request, 'final');
+    // 角色從 manifest 讀：五個、r1 到 r5 依序、每題恰好屬於一個角色（加總等於收錄的題數、沒有重複、都在講義裡）
+    const roles = idx.roles!;
+    expect(roles).toHaveLength(5);
+    expect(roles.map((r) => r.id)).toEqual(['r1', 'r2', 'r3', 'r4', 'r5']);
+    const roleIds = roles.flatMap((r) => r.questionIds);
+    expect(roleIds).toHaveLength(idx.questionCount);
+    expect(new Set(roleIds).size).toBe(idx.questionCount);
+    const inDecks = new Set(idx.decks.flatMap((d) => d.sections.flatMap((s) => s.questionIds)));
+    for (const id of roleIds) expect(inDecks.has(id)).toBe(true);
+    const r1 = roles[0]!;
+    await clearAll(page);
+    await page.goto(`${FINAL}/`);
+    await waitForApp(page);
+    // 首頁：分類卡之後是「依角色練」，一張卡列五個角色，依序、標題是角色名（標 lang）、短版進度句、點了就練這個角色
+    await expect(page.getByRole('heading', { level: 2, name: '依角色練' })).toBeVisible();
+    const rolesCard = page.getByTestId('exam-roles');
+    await expect(rolesCard).toContainText('每一題都是某個利害關係人對這筆交易的看法');
+    const rows = rolesCard.locator('[data-testid^="exam-role-"]:not([data-testid^="exam-role-count-"])');
+    await expect(rows).toHaveCount(roles.length);
+    for (const [i, r] of roles.entries()) {
+      await expect(rows.nth(i)).toHaveAttribute('data-testid', `exam-role-${r.id}`);
+      await expect(rows.nth(i).locator('[lang="zh-TW"]').first()).toHaveText(r.title);
+      await expect(rows.nth(i)).toHaveAttribute('href', new RegExp(`${FINAL}/${r.id}/$`));
+      await expect(page.getByTestId(`exam-role-count-${r.id}`)).toHaveText(`練過 0／${r.questionIds.length}，熟練 0`);
+    }
+    // 角色卡在分類卡之後、「看全部徽章」之前
+    const order = await page.evaluate(() => {
+      const y = (sel: string) => document.querySelector(sel)!.getBoundingClientRect().top + window.scrollY;
+      return [y('[data-testid="exam-group-g6"]'), y('[data-testid="exam-roles"]'), y('[data-testid="exam-badges-link"]')];
+    });
+    expect(order[0]!).toBeLessThan(order[1]!);
+    expect(order[1]!).toBeLessThan(order[2]!);
+    // 練一個角色：標題「角色：名稱」，名稱標 lang；題數是這個角色的
+    await rows.first().click();
+    await waitForApp(page);
+    await expect(page).toHaveURL(new RegExp(`${FINAL}/${r1.id}/$`));
+    const h1 = page.getByRole('heading', { level: 1 });
+    await expect(h1).toHaveText(`角色：${r1.title}`);
+    await expect(h1.locator('[lang="zh-TW"]')).toHaveText(r1.title);
+    await expect(card(page)).toContainText(`第 1 題，共 ${r1.questionIds.length} 題`);
+    // 期中考沒有角色：沒有「依角色練」也沒有任何角色列
+    await page.goto(`${EXAM}/`);
+    await waitForApp(page);
+    await expect(page.getByRole('heading', { level: 2, name: '依角色練' })).toHaveCount(0);
+    await expect(page.locator('[data-testid^="exam-role-"]')).toHaveCount(0);
   });
 });

@@ -24,6 +24,13 @@
         "$ref": "#/definitions/__schema3"
       }
     },
+    "roles": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema5"
+      }
+    },
     "exclusions": {
       "type": "array",
       "items": {
@@ -37,7 +44,7 @@
             "$ref": "#/definitions/__schema2"
           },
           "reason": {
-            "$ref": "#/definitions/__schema5"
+            "$ref": "#/definitions/__schema7"
           },
           "note": {
             "type": "string",
@@ -75,7 +82,7 @@
     "defaultReason": {
       "allOf": [
         {
-          "$ref": "#/definitions/__schema5"
+          "$ref": "#/definitions/__schema7"
         }
       ]
     }
@@ -210,6 +217,36 @@
       "pattern": "^d[1-9]\\d*$"
     },
     "__schema5": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^r[1-9]\\d*$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "keywords": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/__schema6"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "keywords"
+      ],
+      "additionalProperties": false
+    },
+    "__schema6": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema7": {
       "type": "string",
       "enum": [
         "conflicting_answer",
