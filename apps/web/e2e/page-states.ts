@@ -529,6 +529,21 @@ export const CASES: readonly PageCase[] = [
   },
   // 模擬考（第二批的第二次交付）：設定、作答中（限時的倒數每秒在變，所以選不限時）、交卷後的成績
   { group: '苦練', name: '模擬考設定', path: '/exam/midterm/mock/', prepare: (page) => visible(page, 'exam-mock-setup') },
+  // 期末考題庫的首頁（2026-11-29）：講義依交易性質分六類，一類一張卡；展開第一類的「各份講義」
+  {
+    group: '苦練',
+    name: '期末考首頁（展開第一類）',
+    path: '/exam/final/',
+    tablet: true,
+    prepare: async (page) => {
+      await visible(page, 'exam-group-g1');
+      await page
+        .getByTestId('exam-group-g1')
+        .getByText(/^各份講義$|^By handout$/)
+        .click();
+      await visible(page, 'exam-deck-d1');
+    },
+  },
   // 期末考題庫（2026-11-29）：18 份講義的範圍選擇器排成格子，選了一份講義時下面有名稱
   {
     group: '苦練',

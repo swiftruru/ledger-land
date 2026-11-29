@@ -178,6 +178,9 @@ export default function ExamRun() {
           </>
         );
       }
+      case 'group':
+        // 分類（期末考的六類，2026-11-29）：標題就是類的名稱，只有中文
+        return <span lang="zh-TW">{set.group?.title ?? set.title ?? ''}</span>;
       case 'formula': {
         const label = set.title ?? '';
         return t({ id: 'exam.set.formula', message: `公式：${label}`, comment: '練習頁的標題：一條公式的相關題；label 是公式名稱' });

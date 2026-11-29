@@ -302,6 +302,52 @@ describe('多題庫（2026-11-29）', () => {
     expect(validateHandout(withKeep([]), ids, bank, 'midterm')).toEqual([]);
   });
 
+  it('groups（2026-11-29）：ID 寫成 g1 且不重複、講義要存在、每份講義恰好屬於一類；題庫 ID 不能長得像分類', () => {
+    const withGroups = (groups: unknown) => ({ ...decks, groups }) as typeof decks;
+    const all = decks.decks.map((d) => d.id);
+    expect(validateHandout(withGroups([{ id: 'g1', title: '全部', decks: all }]), ids, bank, 'midterm')).toEqual([]);
+    expect(messages(validateHandout(withGroups([{ id: 'x1', title: '壞', decks: all }]), ids, bank, 'midterm'))).toContainEqual(expect.stringContaining('g1'));
+    expect(
+      messages(
+        validateHandout(
+          withGroups([
+            { id: 'g1', title: '一', decks: all },
+            { id: 'g1', title: '二', decks: [all[0]] },
+          ]),
+          ids,
+          bank,
+          'midterm',
+        ),
+      ),
+    ).toContainEqual(expect.stringContaining('分類 ID 重複'));
+    expect(messages(validateHandout(withGroups([{ id: 'g1', title: '全部', decks: [...all, 'd99'] }]), ids, bank, 'midterm'))).toContainEqual(
+      expect.stringContaining('不存在的講義 d99'),
+    );
+    expect(
+      messages(
+        validateHandout(
+          withGroups([
+            { id: 'g1', title: '一', decks: all },
+            { id: 'g2', title: '二', decks: [all[0]] },
+          ]),
+          ids,
+          bank,
+          'midterm',
+        ),
+      ),
+    ).toContainEqual(expect.stringContaining('同時在分類 g1 與 g2'));
+    // 兩份講義只分了一份：另一份沒有分類
+    const twoDecks = {
+      ...decks,
+      decks: [...decks.decks, { ...decks.decks[0]!, id: 'd2', order: 2, sections: [{ id: 'd2s1', title: '段', slides: [2, 5] as [number, number] }] }],
+    };
+    expect(messages(validateHandout({ ...twoDecks, groups: [{ id: 'g1', title: '一', decks: ['d1'] }] } as typeof decks, ids, bank, 'midterm'))).toContainEqual(
+      expect.stringContaining('d2 沒有分類'),
+    );
+    expect(isReservedBankId('g1')).toBe(true);
+    expect(isReservedBankId('gold')).toBe(false);
+  });
+
   it('defaultReason：只能是不收的原因；pptx 講義不在 keep、沒個別排除的題一律套它（不需要 note），答案衝突的題例外', () => {
     const q1 = bank.questions[0]!;
     const q3 = bank.questions[2]!;

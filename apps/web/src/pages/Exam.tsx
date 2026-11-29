@@ -1,7 +1,7 @@
 // 題庫首頁（M4c，02 第 1.1 節；2026-11-29 起是 /exam/<題庫>/，期中考 midterm 與期末考 final 各一個，介面與邏輯一模一樣，只差題庫）：
 // 只收陳老師講義的練習題，題目與答案照講義。只讀 manifest.handouts 裡這個題庫的小索引與這台裝置的紀錄（features/exam/db.ts，用題庫的題目 ID 過濾），
 // 不載題庫本身，但畫好後會請 Service Worker 把這個題庫的講義檔抓進快取（features/exam/prefetch.ts）。整體進度（練過、熟練、答對率）、入口（依講義順序、隨機抽 N 題、只練錯過的、只練不熟的）、
-// 選項順序的開關、每份講義一張卡與各段的入口。熟練 = 連續答對兩次（features/exam/stats.ts）。
+// 選項順序的開關、講義的入口（有分類的題庫一類一張卡、各份講義收在卡裡，2026-11-29；沒有分類的題庫一段的講義一列、多段的講義一張卡列各段）。熟練 = 連續答對兩次（features/exam/stats.ts）。
 // :bank 是舊題組 ID（/exam/d1/、/exam/all/、/exam/formula:fm_…/，2026-11-29 之前的網址）時轉到 /exam/midterm/<題組>/；不是題庫就是「沒有這個題庫」。
 // 版面（2026-11-06）：三張步驟卡，先讀題（背題瀏覽，主要按鈕直接進閱讀頁）、再自己練（作答）、最後模擬考；
 // 其中一張掛「建議」的標籤、主要按鈕用實心的（features/exam/steps.ts）。很多人還沒看過題目，所以讀題排第一。
@@ -50,7 +50,7 @@ import { getExamReadDb } from '../features/exam/read-db.ts';
 import { ALL_SCOPE, browseParams, lastIn, orderOf, resumeTarget, scopeOf } from '../features/exam/reading.ts';
 import { answerOf, isFinished, isMock, MOCK_KEY, summarise, type ExamRun } from '../features/exam/run.ts';
 import { allQuestionIds } from '../features/exam/sets.ts';
-import { stageOf, statsOf, unsureIdsOf, wrongStatsOf } from '../features/exam/stats.ts';
+import { stageOf, statsOf, unsureIdsOf, wrongStatsOf, type SetStats } from '../features/exam/stats.ts';
 import { recommendedStep, type ExamStep } from '../features/exam/steps.ts';
 import { useExamBank } from '../features/exam/useExamBank.ts';
 import { loadHandoutIndex, type HandoutManifestEntry } from '../lib/content.ts';
@@ -206,6 +206,48 @@ function BankHome() {
   const n = (x: number) => formatNumber(x, locale);
   const bankIndex = state.index;
   const decks = [...bankIndex.decks].sort((a, b) => a.order - b.order);
+  // 一段的講義一列、多段的講義一張卡（見下面「各份講義」）
+  const rowDecks = decks.filter((d) => d.sections.length === 1);
+  const cardDecks = decks.filter((d) => d.sections.length > 1);
+  // 講義的分類（期末考依交易性質分六類；期中考沒有）：有分類時首頁是一類一張卡，講義列收在卡裡
+  const groups = bankIndex.groups ?? [];
+  /** 講義的進度句：背題瀏覽讀了幾題、作答練過幾題、熟練（連續答對兩次）幾題 */
+  const deckCounts = (ids: readonly string[], ds: SetStats): string =>
+    t({
+      id: 'exam.deck.counts',
+      message: `已讀 ${n(ids.filter((id) => readIds.has(id)).length)}／${n(ds.total)} 題，練過 ${n(ds.practised)}／${n(ds.total)} 題，熟練 ${n(ds.mastered)}`,
+      comment: '講義卡與講義列的進度：背題瀏覽讀了幾題、作答練過幾題、熟練（連續答對兩次）幾題；數字已格式化',
+    });
+  /** 講義列的進度句（短版，分類卡裡 390 寬也要一行放得下）：練過幾題／共幾題、熟練幾題（已讀在第一步卡與背題瀏覽頁看） */
+  const deckRowCounts = (ds: SetStats): string =>
+    t({
+      id: 'exam.deck.row.counts',
+      message: `練過 ${n(ds.practised)}／${n(ds.total)}，熟練 ${n(ds.mastered)}`,
+      comment: '講義列的進度（短版）：作答練過幾題／共幾題、熟練幾題；數字已格式化',
+    });
+  /** 一份講義一列：編號加名稱、短版進度句、點了就練這份（有分類時放在分類卡裡，沒有分類時放在頂層的清單） */
+  const deckRow = (d: (typeof decks)[number]) => {
+    const ids = d.sections.flatMap((s) => s.questionIds);
+    const ds = statsOf(ids, states);
+    return (
+      <NavRow
+        key={d.id}
+        icon={<BookIcon />}
+        title={
+          <>
+            <span className="ll-num">{t({ id: 'exam.deck.code', message: `講義 ${d.code}` })}</span> <span lang="zh-TW">{d.title}</span>
+          </>
+        }
+        description={
+          <span className="ll-num" data-testid={`exam-deck-count-${d.id}`}>
+            {deckRowCounts(ds)}
+          </span>
+        }
+        href={href(`/${d.id}/`)}
+        data-testid={`exam-deck-${d.id}`}
+      />
+    );
+  };
   const total = all.length;
   const totalText = n(total);
   // 讀題的進度與「接著讀」要去哪一題（這裡沒有載題庫，不比對答案版本，數字以背題瀏覽頁為準）
@@ -527,71 +569,112 @@ function BankHome() {
         {stepBadges('mock')}
       </Card>
 
-      <h2 className="ll-exam-decks">{t({ id: 'exam.decks.title', message: '各份講義', comment: '苦練首頁：講義卡上面的標題' })}</h2>
-      {decks.map((d) => {
-        const ids = d.sections.flatMap((s) => s.questionIds);
-        const ds = statsOf(ids, states);
-        const deckRead = n(ids.filter((id) => readIds.has(id)).length);
-        const deckTotal = n(ds.total);
-        const deckPractised = n(ds.practised);
-        const deckMastered = n(ds.mastered);
+      <h2 className="ll-exam-decks">
+        {groups.length > 0
+          ? t({ id: 'exam.groups.title', message: '依交易分類練', comment: '苦練首頁：分類卡上面的標題（期末考的講義依交易性質分成六類）' })
+          : t({ id: 'exam.decks.title', message: '各份講義', comment: '苦練首頁：講義卡上面的標題；分類卡裡列出各份講義的展開列也用這個' })}
+      </h2>
+      {/* 有分類的題庫（期末考，2026-11-29）：一類一張卡，整類可以一起練，各份講義收在展開列裡（18 張講義卡在手機上佔三千多 px）。
+          卡沿用講義卡的 class 與排版，沒有自己的 CSS。 */}
+      {groups.map((g) => {
+        const groupDecks = g.deckIds.map((id) => decks.find((d) => d.id === id)).filter((d): d is (typeof decks)[number] => d !== undefined);
+        const ids = groupDecks.flatMap((d) => d.sections.flatMap((s) => s.questionIds));
+        const gs = statsOf(ids, states);
+        const deckCount = n(groupDecks.length);
+        const questionCount = n(ids.length);
         return (
-          <Card as="section" key={d.id} className="ll-exam-deck" aria-labelledby={`ll-exam-deck-${d.id}`} data-testid={`exam-deck-${d.id}`}>
-            <p className="ll-exam-deck__code ll-num">
-              {t({ id: 'exam.deck.code', message: `講義 ${d.code}`, comment: '講義卡的小標；code 是講義編號，例如 0-1' })}
+          <Card as="section" key={g.id} className="ll-exam-deck" aria-labelledby={`ll-exam-group-${g.id}`} data-testid={`exam-group-${g.id}`}>
+            <p className="ll-exam-deck__code ll-num" data-testid={`exam-group-decks-${g.id}`}>
+              {t({
+                id: 'exam.group.counts',
+                message: `${deckCount} 份講義，${questionCount} 題`,
+                comment: '分類卡的小標：這一類有幾份講義、共幾題；數字已格式化',
+              })}
             </p>
-            <h3 id={`ll-exam-deck-${d.id}`} className="ll-exam-deck__title" lang="zh-TW">
-              {d.title}
+            <h3 id={`ll-exam-group-${g.id}`} className="ll-exam-deck__title" lang="zh-TW">
+              {g.title}
             </h3>
             <div className="ll-exam-deck__progress">
-              <ProgressBar size="sm" value={ds.practised} max={ds.total || 1} />
-              <span className="ll-exam-deck__count ll-num" data-testid={`exam-deck-count-${d.id}`}>
-                {t({
-                  id: 'exam.deck.counts',
-                  message: `已讀 ${deckRead}／${deckTotal} 題，練過 ${deckPractised}／${deckTotal} 題，熟練 ${deckMastered}`,
-                  comment: '講義卡的進度：背題瀏覽讀了幾題、作答練過幾題、熟練（連續答對兩次）幾題；數字已格式化',
-                })}
+              <ProgressBar size="sm" value={gs.practised} max={gs.total || 1} />
+              <span className="ll-exam-deck__count ll-num" data-testid={`exam-group-count-${g.id}`}>
+                {deckCounts(ids, gs)}
               </span>
             </div>
             <div className="ll-exam-deck__actions">
-              <Button size="sm" icon={<CardsIcon />} href={browseHref(browseParams({ scope: d.id }))} data-testid={`exam-deck-read-${d.id}`}>
-                {t({ id: 'exam.deck.read', message: '讀這份講義', comment: '講義卡的按鈕：到背題瀏覽並選好這一份' })}
-              </Button>
-              <Button size="sm" icon={<PlayIcon />} href={href(`/${d.id}/`)}>
-                {t({ id: 'exam.deck.practise', message: '練這份講義', comment: '講義卡的按鈕' })}
+              <Button size="sm" icon={<PlayIcon />} href={href(`/${g.id}/`)} data-testid={`exam-group-practise-${g.id}`}>
+                {t({ id: 'exam.group.practise', message: '練這一類', comment: '分類卡的按鈕：把這一類的講義一起練' })}
               </Button>
             </div>
-            {/* 只有一段的講義（期末考的每一份）不列各段：一段就是整份，和「練這份講義」一樣 */}
-            {d.sections.length > 1 && (
-              <Disclosure
-                summary={t({ id: 'exam.deck.sections', message: '各段分開練', comment: '講義卡的展開列：列出這份講義的各段' })}
-                variant="plain"
-                className="ll-exam-deck__sections"
-              >
-                <NavList>
-                  {d.sections.map((s) => {
-                    const ss = statsOf(s.questionIds, states);
-                    return (
-                      <NavRow
-                        key={s.id}
-                        icon={<BookIcon />}
-                        title={<span lang="zh-TW">{s.title}</span>}
-                        description={
-                          ss.practised === 0
-                            ? t({ id: 'exam.section.untouched', message: `${n(ss.total)} 題`, comment: '段的說明（還沒練）；total 已格式化' })
-                            : t({ id: 'exam.section.count', message: `練過 ${n(ss.practised)}／${n(ss.total)} 題`, comment: '段的說明；數字已格式化' })
-                        }
-                        href={href(`/${s.id}/`)}
-                        data-testid={`exam-section-${s.id}`}
-                      />
-                    );
-                  })}
-                </NavList>
-              </Disclosure>
-            )}
+            <Disclosure summary={t({ id: 'exam.decks.title', message: '各份講義' })} variant="plain" className="ll-exam-deck__sections">
+              <NavList>{groupDecks.map(deckRow)}</NavList>
+            </Disclosure>
           </Card>
         );
       })}
+      {/* 沒有分類的題庫：只有一段的講義一份一列（點了就練這份；進度寫在說明），有好幾段的講義（期中考）仍是卡片，因為要列各段。
+          期中考的講義都有好幾段，所以這個清單目前不會出現。 */}
+      {groups.length === 0 && rowDecks.length > 0 && (
+        <NavList aria-label={t({ id: 'exam.decks.title', message: '各份講義' })} className="ll-exam-deck-rows" data-testid="exam-deck-rows">
+          {rowDecks.map(deckRow)}
+        </NavList>
+      )}
+      {groups.length === 0 &&
+        cardDecks.map((d) => {
+          const ids = d.sections.flatMap((s) => s.questionIds);
+          const ds = statsOf(ids, states);
+          return (
+            <Card as="section" key={d.id} className="ll-exam-deck" aria-labelledby={`ll-exam-deck-${d.id}`} data-testid={`exam-deck-${d.id}`}>
+              <p className="ll-exam-deck__code ll-num">
+                {t({ id: 'exam.deck.code', message: `講義 ${d.code}`, comment: '講義卡的小標；code 是講義編號，例如 0-1' })}
+              </p>
+              <h3 id={`ll-exam-deck-${d.id}`} className="ll-exam-deck__title" lang="zh-TW">
+                {d.title}
+              </h3>
+              <div className="ll-exam-deck__progress">
+                <ProgressBar size="sm" value={ds.practised} max={ds.total || 1} />
+                <span className="ll-exam-deck__count ll-num" data-testid={`exam-deck-count-${d.id}`}>
+                  {deckCounts(ids, ds)}
+                </span>
+              </div>
+              <div className="ll-exam-deck__actions">
+                <Button size="sm" icon={<CardsIcon />} href={browseHref(browseParams({ scope: d.id }))} data-testid={`exam-deck-read-${d.id}`}>
+                  {t({ id: 'exam.deck.read', message: '讀這份講義', comment: '講義卡的按鈕：到背題瀏覽並選好這一份' })}
+                </Button>
+                <Button size="sm" icon={<PlayIcon />} href={href(`/${d.id}/`)}>
+                  {t({ id: 'exam.deck.practise', message: '練這份講義', comment: '講義卡的按鈕' })}
+                </Button>
+              </div>
+              {/* 只有一段的講義（期末考的每一份）不列各段：一段就是整份，和「練這份講義」一樣 */}
+              {d.sections.length > 1 && (
+                <Disclosure
+                  summary={t({ id: 'exam.deck.sections', message: '各段分開練', comment: '講義卡的展開列：列出這份講義的各段' })}
+                  variant="plain"
+                  className="ll-exam-deck__sections"
+                >
+                  <NavList>
+                    {d.sections.map((s) => {
+                      const ss = statsOf(s.questionIds, states);
+                      return (
+                        <NavRow
+                          key={s.id}
+                          icon={<BookIcon />}
+                          title={<span lang="zh-TW">{s.title}</span>}
+                          description={
+                            ss.practised === 0
+                              ? t({ id: 'exam.section.untouched', message: `${n(ss.total)} 題`, comment: '段的說明（還沒練）；total 已格式化' })
+                              : t({ id: 'exam.section.count', message: `練過 ${n(ss.practised)}／${n(ss.total)} 題`, comment: '段的說明；數字已格式化' })
+                          }
+                          href={href(`/${s.id}/`)}
+                          data-testid={`exam-section-${s.id}`}
+                        />
+                      );
+                    })}
+                  </NavList>
+                </Disclosure>
+              )}
+            </Card>
+          );
+        })}
 
       <div className="ll-exam-hero__actions">
         <Button size="sm" variant="quiet" iconEnd={<ArrowRightIcon />} href={site('/me/badges/')} data-testid="exam-badges-link">

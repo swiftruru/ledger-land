@@ -133,6 +133,12 @@ msgstr "{badges} 個徽章"
 msgid "formulas.row.questions"
 msgstr "{count} 題"
 
+#. 分類卡的小標：這一類有幾份講義、共幾題；數字已格式化
+#. js-lingui-explicit-id
+#: src/pages/Exam.tsx
+msgid "exam.group.counts"
+msgstr "{deckCount} 份講義，{questionCount} 題"
+
 #. 題庫選擇頁的卡：這個題庫有幾份講義、幾題；數字已格式化
 #. js-lingui-explicit-id
 #: src/pages/ExamBanks.tsx
@@ -499,6 +505,12 @@ msgstr "例如 ROE、週轉、淨利"
 #: src/features/exam/BrowseList.tsx
 msgid "exam.browse.find.placeholder"
 msgstr "例如：毛利率、存貨"
+
+#. 苦練首頁：分類卡上面的標題（期末考的講義依交易性質分成六類）
+#. js-lingui-explicit-id
+#: src/pages/Exam.tsx
+msgid "exam.groups.title"
+msgstr "依交易分類練"
 
 #. 審核頁篩選列的可讀名稱
 #. js-lingui-explicit-id
@@ -1055,7 +1067,7 @@ msgstr "可以。Service Worker 已經把這一頁存好了，離線也讀得到
 msgid "stack.node.pwa.role"
 msgstr "可以加到主畫面、離線也能開。有新版本時會問你，不會偷偷換掉。"
 
-#. 苦練首頁：講義卡上面的標題
+#. 苦練首頁：講義卡上面的標題；分類卡裡列出各份講義的展開列也用這個
 #. js-lingui-explicit-id
 #: src/pages/Exam.tsx
 msgid "exam.decks.title"
@@ -1426,6 +1438,17 @@ msgstr "已讀"
 msgid "exam.browse.isRead"
 msgstr "已讀"
 
+#. 講義卡與講義列的進度：背題瀏覽讀了幾題、作答練過幾題、熟練（連續答對兩次）幾題；數字已格式化
+#. js-lingui-explicit-id
+#. placeholder {0}: n(ids.filter((id) => readIds.has(id)).length)
+#. placeholder {1}: n(ds.total)
+#. placeholder {2}: n(ds.practised)
+#. placeholder {3}: n(ds.total)
+#. placeholder {4}: n(ds.mastered)
+#: src/pages/Exam.tsx
+msgid "exam.deck.counts"
+msgstr "已讀 {0}／{1} 題，練過 {2}／{3} 題，熟練 {4}"
+
 #. 背題瀏覽：段落標題右邊的已讀數（短版）；數字已格式化
 #. js-lingui-explicit-id
 #: src/features/exam/BrowseList.tsx
@@ -1439,12 +1462,6 @@ msgstr "已讀 {a}／{b}"
 #: src/features/exam/BrowseReader.tsx
 msgid "exam.browse.count"
 msgstr "已讀 {a}／{b} 題"
-
-#. 講義卡的進度：背題瀏覽讀了幾題、作答練過幾題、熟練（連續答對兩次）幾題；數字已格式化
-#. js-lingui-explicit-id
-#: src/pages/Exam.tsx
-msgid "exam.deck.counts"
-msgstr "已讀 {deckRead}／{deckTotal} 題，練過 {deckPractised}／{deckTotal} 題，熟練 {deckMastered}"
 
 #. 苦練首頁第 1 步的進度；數字已格式化
 #. js-lingui-explicit-id
@@ -3017,6 +3034,12 @@ msgstr "練習相關題目（{questionTotalText} 題）"
 msgid "exam.history.title"
 msgstr "練習紀錄"
 
+#. 分類卡的按鈕：把這一類的講義一起練
+#. js-lingui-explicit-id
+#: src/pages/Exam.tsx
+msgid "exam.group.practise"
+msgstr "練這一類"
+
 #. 講義卡的按鈕
 #. js-lingui-explicit-id
 #: src/pages/Exam.tsx
@@ -3051,6 +3074,15 @@ msgstr "練過 {0}／{1} 題，熟練 {2} 題"
 #: src/pages/ExamBanks.tsx
 msgid "exam.hero.progress"
 msgstr "練過 {0}／{1} 題，熟練 {2} 題，答對率 {3}"
+
+#. 講義列的進度（短版）：作答練過幾題／共幾題、熟練幾題；數字已格式化
+#. js-lingui-explicit-id
+#. placeholder {0}: n(ds.practised)
+#. placeholder {1}: n(ds.total)
+#. placeholder {2}: n(ds.mastered)
+#: src/pages/Exam.tsx
+msgid "exam.deck.row.counts"
+msgstr "練過 {0}／{1}，熟練 {2}"
 
 #. 練習頁空狀態的說明（不熟的題）
 #. js-lingui-explicit-id
