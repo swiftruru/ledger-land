@@ -183,6 +183,8 @@ function handoutEntry(handout, write) {
       title: d.title,
       // 來源（2026-11-30）：csv 是老師的考卷，網頁稱「考卷」不稱「講義」、位置寫「第 N 題」不寫「第 N 頁」
       source: handoutSourceOf(d),
+      // 對應的實驗室故事步（有設才有）：練習頁連到故事步驟頁、故事步驟頁的完成卡連回這份講義的練習
+      ...(d.story ? { story: { id: d.story.id, step: d.story.step } } : {}),
       questionCount: questions.length,
       sections: d.sections.map((/** @type {any} */ s) => ({
         id: s.id,

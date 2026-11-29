@@ -62,6 +62,12 @@ describe('handout-files（真實資料）', () => {
     const roleQuestions = final!.bank.questions.filter((q: { status: string; deck: string }) => q.status === 'included' && !skipRoles.has(q.deck));
     const counts = roles.map((r) => roleQuestions.filter((q: { topic: string; scenario: string }) => roleOfQuestion(q, roles) === r.id).length);
     expect(counts.reduce((a, b) => a + b, 0)).toBe(131);
+    // 18 份講義依序對到實驗室故事的 18 步（2026-11-30）；考卷沒有
+    const storyFile = readJson(join(ROOT, 'content/stories/story_ywv2dy.json')) as { id: string; steps: { id: string; order: number }[] };
+    const stepByOrder = new Map(storyFile.steps.map((x) => [x.order, x.id]));
+    const finalDecks = final!.decks.decks as { id: string; order: number; source?: string; story?: { id: string; step: string } }[];
+    const expectedStories = finalDecks.map((d) => (d.source === 'csv' ? undefined : { id: storyFile.id, step: stepByOrder.get(d.order) }));
+    expect(finalDecks.map((d) => d.story)).toEqual(expectedStories);
     // 考卷：source csv、一段、各 40 題、都有 key、都收錄
     for (const id of ['d19', 'd20']) {
       const deck = final!.decks.decks.find((d: { id: string }) => d.id === id) as { source?: string; sections: unknown[] };

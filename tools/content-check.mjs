@@ -47,6 +47,17 @@ if (schemaIssues.length === 0 && !hasErrors(acct.issues) && !hasErrors(text) && 
 // 講義題庫（08 的講義題庫一節）：每個題庫獨立的三個檔案加講義對照檔，只做形狀與交叉檢查（加跨題庫的 ID 不重複），不進 lock 與原創性檢查
 const handout = loadHandout({ formulaIds: new Set(parsed.formulas.map((f) => f.data.id)) });
 for (const i of handout.issues) fail(`content:check：${i.file} ${i.path}：${i.rule ? `${i.rule}：` : ''}${i.message}`);
+// 講義對故事步的對應（decks.json 的 story，2026-11-30）：故事與步都要存在
+const storySteps = new Map(parsed.stories.map((st) => [st.data.id, new Set(st.data.steps.map((x) => x.id))]));
+for (const h of handout.handouts ?? []) {
+  h.decks.decks.forEach((d, di) => {
+    if (!d.story) return;
+    const steps = storySteps.get(d.story.id);
+    if (!steps) fail(`content:check：content/handout/${h.id}/decks.json decks.${di}.story.id：故事 ${d.story.id} 不存在`);
+    else if (!steps.has(d.story.step))
+      fail(`content:check：content/handout/${h.id}/decks.json decks.${di}.story.step：故事 ${d.story.id} 沒有步 ${d.story.step}`);
+  });
+}
 const handoutSummary = (handout.handouts ?? [])
   .map((h) => `、講義題庫 ${h.id} ${Array.isArray(h.bank?.questions) ? h.bank.questions.length : 0} 題（對照 ${h.links?.links?.length ?? 0} 條公式）`)
   .join('');
