@@ -924,6 +924,12 @@ msgstr "初次上場"
 msgid "stack.node.quiz.role"
 msgstr "判分：每一種題型怎麼算對、算幾顆星，都在這裡。"
 
+#. 練習頁與總結卡的連結：這份講義對到實驗室故事的一步，連到示範模式
+#. js-lingui-explicit-id
+#: src/pages/ExamRun.tsx
+msgid "exam.run.toLab"
+msgstr "到實驗室看這筆交易怎麼跑進三張報表"
+
 #. 苦練首頁第 3 步的按鈕：上次模擬考答錯的題還沒熟練，連到錯題複習
 #. js-lingui-explicit-id
 #: src/pages/Exam.tsx

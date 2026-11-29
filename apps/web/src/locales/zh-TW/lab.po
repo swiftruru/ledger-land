@@ -1506,6 +1506,12 @@ msgstr "練習過"
 msgid "lab.story.practisedScore"
 msgstr "練習過，猜對 {0}／{1}"
 
+#. 完成卡按鈕：這一步對到一份期末講義時，連到那份講義的練習（考試苦練）
+#. js-lingui-explicit-id
+#: src/pages/LabStep.tsx
+msgid "lab.finish.practiseExam"
+msgstr "練這筆交易的題"
+
 #. 期末存貨的加註（T07）
 #. js-lingui-explicit-id
 #: src/pages/LabReconcile.tsx

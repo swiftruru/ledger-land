@@ -51,12 +51,13 @@ import { prefillPrediction, returnTargetFor } from '../features/nav/return-targe
 import { useColumnsFit } from '../features/lab/useColumnsFit.ts';
 import { MarkupParagraphs } from '../features/quiz/Markup.tsx';
 import { TermsProvider, useTerms } from '../features/quiz/terms.tsx';
-import { findLevelOfQuestion, type StorySnapshot, type StoryStepSnapshot } from '../lib/content.ts';
+import { findHandoutDeckOfStoryStep, findLevelOfQuestion, type StorySnapshot, type StoryStepSnapshot } from '../lib/content.ts';
 import { afterFirstPaint } from '../lib/idle.ts';
 import { usePageReady, useRevealed } from '../lib/page-ready.tsx';
 import { useLocale } from '../lib/useLocale.ts';
 import { NotFound } from './NotFound.tsx';
 import { useLabBack } from '../features/lab/useLabBack.ts';
+import { bankPath } from '../features/exam/bank.ts';
 import '../styles/lab.css';
 
 type StatementCode = 'is' | 'cf' | 'bs';
@@ -329,6 +330,20 @@ function StepSession({ mode, core, coreError, onLoadCore, story, spec, step, bas
       alive = false;
     };
   }, [from, locale]);
+
+  // 這一步對到的講義（期末 18 份講義就是這個故事的 18 筆交易，content-manifest 的 handouts[].decks[].story）：完成卡多一顆「練這筆交易的題」；
+  // 沒有對到就不畫。manifest 早就載好了（故事快照也是從它找的），這裡只是再查一次
+  const [examHref, setExamHref] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    findHandoutDeckOfStoryStep(story.id, spec.id).then(
+      (hit) => alive && hit !== undefined && setExamHref(localePath(locale, bankPath(hit.bank, `/${hit.deck.id}/`))),
+      () => {},
+    );
+    return () => {
+      alive = false;
+    };
+  }, [story.id, spec.id, locale]);
 
   // 階段 5 到 7 進入時自動切表（手動切過就不再自動）
   useEffect(() => {
@@ -907,6 +922,15 @@ function StepSession({ mode, core, coreError, onLoadCore, story, spec, step, bas
                   <Button size="md" href={storyHref}>
                     {t({ id: 'lab.finish.map', message: '回到故事地圖', comment: '完成卡按鈕' })}
                   </Button>
+                  {examHref !== null && (
+                    <Button size="md" href={examHref} data-testid="lab-finish-exam">
+                      {t({
+                        id: 'lab.finish.practiseExam',
+                        message: '練這筆交易的題',
+                        comment: '完成卡按鈕：這一步對到一份期末講義時，連到那份講義的練習（考試苦練）',
+                      })}
+                    </Button>
+                  )}
                   {demo ? (
                     <Button size="md" href={href(`/lab/story/${story.id}/${spec.id}/`)} data-testid="lab-practise-now">
                       {t({ id: 'lab.finish.practiseNow', message: '換成練習再走一次', comment: '示範完成卡的按鈕：同一步改用練習模式' })}

@@ -315,6 +315,21 @@ export default function ExamRun() {
 
   const { set, run, questions } = state;
   const n = (x: number) => formatNumber(x, locale);
+  // 一份講義（或它的一段）對到實驗室故事的一步（期末 18 份講義就是綠芽商行的 18 筆交易）：連到示範模式，看這筆交易怎麼跑進三張報表，不計分
+  const labStory = set.kind === 'deck' || set.kind === 'section' ? set.deck?.story : undefined;
+  const labHref = labStory === undefined ? null : site(`/lab/story/${labStory.id}/${labStory.step}/?mode=demo`);
+  const labLink = (testId: string) =>
+    labHref === null ? null : (
+      <p className="ll-exam-run__hint" data-testid={testId}>
+        <TextLink href={labHref}>
+          {t({
+            id: 'exam.run.toLab',
+            message: '到實驗室看這筆交易怎麼跑進三張報表',
+            comment: '練習頁與總結卡的連結：這份講義對到實驗室故事的一步，連到示範模式',
+          })}
+        </TextLink>
+      </p>
+    );
   const dynamic = isDynamicSet(set.id);
   // 會變動的題組：下一輪的題依頁面裡最新的紀錄重新挑（這一輪答對的已經離開、答錯的還在）。題目只會比載入時少，questions 夠用
   const clock = deviceClock();
@@ -457,6 +472,7 @@ export default function ExamRun() {
               </p>
             </div>
           )}
+          {labLink('exam-summary-to-lab')}
         </Card>
       </>
     );
@@ -549,6 +565,7 @@ export default function ExamRun() {
           extra={<FormulaPills questionId={qid} formulas={formulasOf} />}
         />
       </div>
+      {labLink('exam-run-to-lab')}
       <p className="ll-exam-run__hint">
         <Trans id="exam.run.hint" comment="練習頁底部的一句：解析出自講義">
           解答與解析都照講義，有疑問以老師的說明為準。
