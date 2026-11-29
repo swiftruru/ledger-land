@@ -1,5 +1,5 @@
 // 講義題庫的讀檔（tools/lib/handout-files.mjs）對 repo 裡真實的 content/handout/：banks.json 列的題庫、資料夾一一對應、零 issues、ID 唯一、
-// 期中題庫 307 題收錄、期末題庫前兩批 88 題收錄（這兩個數字跟著 content/handout/ 的資料走，改題庫時一起改）。不印任何題目文字。
+// 期中題庫 307 題收錄、期末題庫三批 131 題收錄（這兩個數字跟著 content/handout/ 的資料走，改題庫時一起改）。不印任何題目文字。
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -27,7 +27,7 @@ describe('handout-files（真實資料）', () => {
     expect(() => loadHandoutFiles('nope')).toThrow('少了');
   });
 
-  it('loadHandout：兩個題庫、零 issues、hq_ ID 跨題庫唯一、期中 307 題與期末 88 題收錄、只有期中有公式對照', () => {
+  it('loadHandout：兩個題庫、零 issues、hq_ ID 跨題庫唯一、期中 307 題與期末 131 題收錄、只有期中有公式對照', () => {
     const { handouts, issues } = loadHandout({ formulaIds: formulaIds() });
     expect(issues).toEqual([]);
     // 沒給公式 ID 時，對照檔指到的公式都算不存在（content:check 一定會給）
@@ -41,11 +41,11 @@ describe('handout-files（真實資料）', () => {
     expect(bank!.bank.questions.filter((q: { status: string }) => q.status === 'included')).toHaveLength(307);
     expect(bank!.links.links.length).toBeGreaterThan(0);
     expect(bank!.resolvedLinks.length).toBe(bank!.links.links.length);
-    // 期末（前兩批十二份）：88 題收錄、32 題財務指標類不收、6 題收錄但想請教；沒有公式對照
+    // 期末（三批十八份）：131 題收錄、49 題財務指標類不收、7 題收錄但想請教；沒有公式對照
     expect(final!.bank.id).toBe('final');
-    expect(final!.bank.questions.filter((q: { status: string }) => q.status === 'included')).toHaveLength(88);
-    expect(final!.bank.questions.filter((q: { exclusion?: { reason: string } }) => q.exclusion?.reason === 'ratio')).toHaveLength(32);
-    expect(final!.bank.questions.filter((q: { exclusion?: { reason: string } }) => q.exclusion?.reason === 'check')).toHaveLength(6);
+    expect(final!.bank.questions.filter((q: { status: string }) => q.status === 'included')).toHaveLength(131);
+    expect(final!.bank.questions.filter((q: { exclusion?: { reason: string } }) => q.exclusion?.reason === 'ratio')).toHaveLength(49);
+    expect(final!.bank.questions.filter((q: { exclusion?: { reason: string } }) => q.exclusion?.reason === 'check')).toHaveLength(7);
     expect(final!.links.links).toHaveLength(0);
     const finalIds = final!.bank.questions.map((q: { id: string }) => q.id);
     expect(finalIds.some((id: string) => ids.includes(id))).toBe(false);
