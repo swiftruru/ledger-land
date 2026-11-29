@@ -28,13 +28,14 @@
 | @jridgewell/resolve-uri | 3.1.2 | MIT | https://github.com/jridgewell/resolve-uri#readme |
 | @jridgewell/sourcemap-codec | 1.6.0 | MIT | https://github.com/jridgewell/sourcemaps/tree/main/packages/sourcemap-codec |
 | @jridgewell/trace-mapping | 0.3.31 | MIT | https://github.com/jridgewell/sourcemaps/tree/main/packages/trace-mapping |
-| @lingui/babel-plugin-lingui-macro | 6.10.1 | MIT | https://lingui.dev |
-| @lingui/conf | 6.10.1 | MIT | https://lingui.dev |
-| @lingui/core | 6.10.1 | MIT | https://lingui.dev |
-| @lingui/message-utils | 6.10.1 | MIT | https://lingui.dev |
-| @lingui/react | 6.10.1 | MIT | https://lingui.dev |
+| @lingui/babel-plugin-lingui-macro | 6.12.0 | MIT | https://lingui.dev |
+| @lingui/conf | 6.12.0 | MIT | https://lingui.dev |
+| @lingui/core | 6.12.0 | MIT | https://lingui.dev |
+| @lingui/message-utils | 6.12.0 | MIT | https://lingui.dev |
+| @lingui/react | 6.12.0 | MIT | https://lingui.dev |
 | @messageformat/date-skeleton | 1.1.0 | MIT | http://messageformat.github.io/messageformat/api/date-skeleton/ |
 | @messageformat/parser | 5.1.1 | MIT | http://messageformat.github.io/messageformat/api/parser/ |
+| @noble/hashes | 2.4.0 | MIT | https://paulmillr.com/noble/ |
 | @remix-run/route-pattern | 0.22.1 | MIT | https://github.com/remix-run/remix/tree/main/packages/route-pattern#readme |
 | @sinclair/typebox | 0.27.12 | MIT | https://github.com/sinclairzx81/sinclair-typebox#readme |
 | @types/istanbul-lib-coverage | 2.0.6 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/istanbul-lib-coverage |
@@ -47,17 +48,17 @@
 | @zxing/library | 0.23.0 | Apache-2.0 | https://zxing-js.github.io/library/ |
 | @zxing/text-encoding | 0.9.0 | (Unlicense OR Apache-2.0)（採用 Apache-2.0） | https://github.com/inexorabletash/text-encoding |
 | ansi-styles | 4.3.0, 5.2.0 | MIT | https://github.com/chalk/ansi-styles#readme |
-| baseline-browser-mapping | 2.11.27 | Apache-2.0 | https://github.com/web-platform-dx/baseline-browser-mapping#readme |
-| browserslist | 4.29.3 | MIT | https://github.com/browserslist/browserslist#readme |
+| baseline-browser-mapping | 2.11.33 | Apache-2.0 | https://github.com/web-platform-dx/baseline-browser-mapping#readme |
+| browserslist | 4.29.4 | MIT | https://github.com/browserslist/browserslist#readme |
 | camelcase | 6.3.0 | MIT | https://github.com/sindresorhus/camelcase#readme |
-| caniuse-lite | 1.0.30001815 | CC-BY-4.0 | https://github.com/browserslist/caniuse-lite#readme |
+| caniuse-lite | 1.0.30001819 | CC-BY-4.0 | https://github.com/browserslist/caniuse-lite#readme |
 | chalk | 4.1.2 | MIT | https://github.com/chalk/chalk#readme |
 | color-convert | 2.0.1 | MIT | https://github.com/Qix-/color-convert#readme |
 | color-name | 1.1.4 | MIT | https://github.com/colorjs/color-name |
 | convert-source-map | 2.0.0 | MIT | https://github.com/thlorenz/convert-source-map |
 | cookie-es | 3.1.1 | MIT | https://github.com/unjs/cookie-es#readme |
 | debug | 4.4.3 | MIT | https://github.com/debug-js/debug#readme |
-| electron-to-chromium | 1.5.451 | ISC | https://github.com/Kilian/electron-to-chromium#readme |
+| electron-to-chromium | 1.5.464 | ISC | https://github.com/Kilian/electron-to-chromium#readme |
 | escalade | 3.2.0 | MIT | https://github.com/lukeed/escalade#readme |
 | gensync | 1.0.0-beta.2 | MIT | https://github.com/loganfsmyth/gensync |
 | has-flag | 4.0.0 | MIT | https://github.com/sindresorhus/has-flag#readme |
@@ -65,7 +66,6 @@
 | jest-get-type | 29.6.3 | MIT | https://github.com/jestjs/jest#readme |
 | jest-validate | 29.7.0 | MIT | https://github.com/jestjs/jest#readme |
 | jiti | 2.7.0 | MIT | https://github.com/unjs/jiti#readme |
-| js-sha256 | 0.10.1 | MIT | https://github.com/emn178/js-sha256 |
 | js-tokens | 4.0.0 | MIT | https://github.com/lydell/js-tokens#readme |
 | jsesc | 3.1.0 | MIT | https://mths.be/jsesc |
 | json5 | 2.2.3 | MIT | http://json5.org/ |
@@ -74,14 +74,14 @@
 | lru-cache | 5.1.1 | ISC | https://github.com/isaacs/node-lru-cache#readme |
 | moo | 0.5.3 | BSD-3-Clause | https://github.com/tjvr/moo#readme |
 | ms | 2.1.3 | MIT | https://github.com/vercel/ms#readme |
-| node-releases | 2.0.57 | MIT | https://github.com/chicoxyzzy/node-releases#readme |
+| node-releases | 2.0.60 | MIT | https://github.com/chicoxyzzy/node-releases#readme |
 | normalize-path | 3.0.0 | MIT | https://github.com/jonschlinkert/normalize-path |
 | picocolors | 1.1.1 | ISC | https://github.com/alexeyraspopov/picocolors#readme |
 | pretty-format | 29.7.0 | MIT | https://github.com/jestjs/jest#readme |
 | react | 19.3.1 | MIT | https://react.dev/ |
 | react-dom | 19.3.1 | MIT | https://react.dev/ |
 | react-is | 18.3.1 | MIT | https://reactjs.org/ |
-| react-router | 8.5.0 | MIT | https://github.com/remix-run/react-router#readme |
+| react-router | 8.5.1 | MIT | https://github.com/remix-run/react-router#readme |
 | scheduler | 0.28.0 | MIT | https://react.dev/ |
 | semver | 6.3.1 | ISC | https://github.com/npm/node-semver#readme |
 | supports-color | 7.2.0, 10.2.2 | MIT | https://github.com/chalk/supports-color#readme |
@@ -98,7 +98,7 @@
 | workbox-window | 7.4.1 | MIT | https://github.com/GoogleChrome/workbox |
 | yallist | 3.1.1 | ISC | https://github.com/isaacs/yallist#readme |
 | zod | 4.6.7 | MIT | https://zod.dev |
-| zustand | 5.0.16 | MIT | https://github.com/pmndrs/zustand |
+| zustand | 5.1.0 | MIT | https://github.com/pmndrs/zustand |
 
 ## 不經套件管理的項目
 
