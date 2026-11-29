@@ -20,7 +20,7 @@ import { createHash } from 'node:crypto';
 import { createCoreContext, defaultAccounts, defaultRatios } from '@ledgerland/core';
 import { storyFirstPaint } from './content-rules.mjs';
 import { LOCALES } from '@ledgerland/i18n';
-import { isUnscoredLevel, splitHandout } from './content-schema-bridge.mjs';
+import { isUnscoredLevel, roleOfQuestion, splitHandout } from './content-schema-bridge.mjs';
 
 export const SNAPSHOT_SCHEMA_VERSION = 3;
 
@@ -164,10 +164,11 @@ function questionSnapshot(q, compiled, answerRev) {
 function handoutEntry(handout, write) {
   const { decks, bank } = handout;
   const { included, review } = splitHandout(decks, bank);
-  /** @param {any} q */
+  /** 去掉審核欄位；有角色表時加上判定出的 role（2026-11-29） @param {any} q */
   const strip = (q) => {
     const { status: _s, exclusion: _e, ...rest } = q;
-    return rest;
+    const role = decks.roles ? roleOfQuestion(q, decks.roles) : null;
+    return role ? { ...rest, role } : rest;
   };
   /** @type {any[]} */
   const sorted = [...decks.decks].sort((a, b) => a.order - b.order);
@@ -196,6 +197,14 @@ function handoutEntry(handout, write) {
         questionCount: g.decks.reduce((/** @type {number} */ n, /** @type {string} */ id) => n + (deckEntries.find((d) => d.id === id)?.questionCount ?? 0), 0),
       }))
     : undefined;
+  // 角色（decks.json 選用的 roles）：每個角色收錄的題目 ID 依講義順序；沒設就沒有這個欄位
+  const roles = decks.roles
+    ? decks.roles.map((/** @type {any} */ r) => ({
+        id: r.id,
+        title: r.title,
+        questionIds: included.filter((q) => roleOfQuestion(q, decks.roles) === r.id).map((q) => q.id),
+      }))
+    : undefined;
   return {
     id: bank.id,
     title: bank.title,
@@ -203,6 +212,7 @@ function handoutEntry(handout, write) {
     questionCount: included.length,
     decks: deckEntries,
     ...(groups ? { groups } : {}),
+    ...(roles ? { roles } : {}),
     review: {
       excluded: review.filter((q) => q.status === 'excluded').length,
       check: review.filter((q) => q.status === 'included').length,

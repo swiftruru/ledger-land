@@ -3,6 +3,7 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { roleOfQuestion } from '../lib/content-schema-bridge.mjs';
 import { ROOT, readJson } from '../lib/fs.mjs';
 import { bankArg, loadAllHandoutIds, loadBankIds, loadHandout, loadHandoutFiles } from '../lib/handout-files.mjs';
 
@@ -52,6 +53,17 @@ describe('handout-files（真實資料）', () => {
     expect(groups.map((g) => g.id)).toEqual(['g1', 'g2', 'g3', 'g4', 'g5', 'g6']);
     expect(groups.flatMap((g) => g.decks).sort()).toEqual(final!.decks.decks.map((d: { id: string }) => d.id).sort());
     expect(bank!.decks.groups).toBeUndefined();
+    // 期末的五個角色（2026-11-29）：每一題收錄的題都判得出角色（loadHandout 零 issues 已經保證），這裡看分布不要歪掉
+    const roles = final!.decks.roles as { id: string; title: string; keywords: string[] }[];
+    expect(roles.map((r) => r.id)).toEqual(['r1', 'r2', 'r3', 'r4', 'r5']);
+    const counts = roles.map(
+      (r) =>
+        final!.bank.questions.filter((q: { status: string; topic: string; scenario: string }) => q.status === 'included' && roleOfQuestion(q, roles) === r.id)
+          .length,
+    );
+    expect(counts.reduce((a, b) => a + b, 0)).toBe(131);
+    for (const c of counts) expect(c).toBeGreaterThanOrEqual(5);
+    expect(bank!.decks.roles).toBeUndefined();
     const finalIds = final!.bank.questions.map((q: { id: string }) => q.id);
     expect(finalIds.some((id: string) => ids.includes(id))).toBe(false);
     const all = loadAllHandoutIds();

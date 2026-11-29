@@ -23,8 +23,8 @@ export const HANDOUT_MAX_OPTIONS = HANDOUT_LETTERS.length;
  */
 export const HANDOUT_BANK_ID_RE = /^[a-z][a-z0-9]*$/;
 export const RESERVED_BANK_IDS = ['all', 'wrong', 'unsure', 'teacher', 'mock', 'list', 'browse', 'history'] as const;
-const DECK_LIKE_ID_RE = /^(d[1-9]\d*(s[1-9]\d*)?|g[1-9]\d*)$/;
-/** 題庫 ID 是保留字（含講義、段與分類的 ID 形式） */
+const DECK_LIKE_ID_RE = /^(d[1-9]\d*(s[1-9]\d*)?|[gr][1-9]\d*)$/;
+/** 題庫 ID 是保留字（含講義、段、分類與角色的 ID 形式） */
 export const isReservedBankId = (id: string): boolean => (RESERVED_BANK_IDS as readonly string[]).includes(id) || DECK_LIKE_ID_RE.test(id);
 /** 題庫 ID 不合規則時回傳原因，合規則回傳 null */
 export function bankIdProblem(id: string): string | null {
@@ -79,6 +79,8 @@ export type HandoutSource = z.infer<typeof HandoutSource>;
 const DECK_ID_RE = /^d[1-9]\d*$/;
 /** 分類（好幾份講義的一組，2026-11-29 期末題庫用）的 ID：g1、g2…，和講義、段一樣可以當題組 ID（/exam/<題庫>/g1/） */
 const GROUP_ID_RE = /^g[1-9]\d*$/;
+/** 角色（利害關係人，2026-11-29 期末題庫用）的 ID：r1、r2…，也可以當題組 ID（/exam/<題庫>/r1/） */
+const ROLE_ID_RE = /^r[1-9]\d*$/;
 const SECTION_ID_RE = /^d[1-9]\d*s[1-9]\d*$/;
 /** CSV 題目的鍵：k 加題目文字雜湊的前 12 碼（十六進位），由匯入工具算 */
 const CSV_KEY_RE = /^k[0-9a-f]{12}$/;
@@ -133,6 +135,38 @@ export const HandoutGroup = z
   })
   .strict();
 export type HandoutGroup = z.infer<typeof HandoutGroup>;
+/**
+ * 利害關係人的角色（2026-11-29）：期末講義的每一題都是某個角色對這筆交易的看法（題目的 topic 寫「股東對…的決策」「銀行債權人對…的反面看法」，
+ * 第 32、33 張的題 topic 沒寫角色、情境以「財務主管…」開頭）。角色由 keywords 判定（roleOfQuestion），不寫進 questions.json；情境開頭優先、最早出現的關鍵字算。
+ */
+export const HandoutRole = z
+  .object({
+    id: z.string().regex(ROLE_ID_RE, '角色的 ID 寫成 r1'),
+    title: z.string().min(1),
+    /** 判定用的關鍵字：先找 scenario 開頭（ROLE_SCENARIO_HEAD 個字），再找 topic；同一段文字裡最早出現的算 */
+    keywords: z.array(z.string().min(1)).min(1),
+  })
+  .strict();
+export type HandoutRole = z.infer<typeof HandoutRole>;
+/** roleOfQuestion 在 scenario 裡只看開頭這麼多個字（角色通常在第一句：「你是出資股東…」「財務主管觀察到…」） */
+export const ROLE_SCENARIO_HEAD = 30;
+/**
+ * 一題的角色 ID：先看 scenario 的開頭（「你是出資股東，…」「財務主管觀察到…」），沒中再看 topic；
+ * 同一段文字裡以最早出現的關鍵字為準（「供應商對『授信條件』的決策」是供應商，不是銀行），同一個位置依 roles 的順序；都沒中回 null
+ */
+export function roleOfQuestion(q: { topic: string; scenario: string }, roles: readonly HandoutRole[]): string | null {
+  for (const field of [q.scenario.slice(0, ROLE_SCENARIO_HEAD), q.topic]) {
+    let best: { id: string; at: number } | null = null;
+    for (const r of roles) {
+      for (const k of r.keywords) {
+        const at = field.indexOf(k);
+        if (at >= 0 && (best === null || at < best.at)) best = { id: r.id, at };
+      }
+    }
+    if (best) return best.id;
+  }
+  return null;
+}
 export const HandoutDecks = z
   .object({
     $comment: z.string().optional(),
@@ -140,6 +174,8 @@ export const HandoutDecks = z
     decks: z.array(HandoutDeck).min(1),
     /** 選用的分類（validateHandout 檢查：ID 不重複、講義存在、每份講義恰好屬於一類）；沒設時首頁一份講義一張卡 */
     groups: z.array(HandoutGroup).min(1).optional(),
+    /** 選用的角色表（validateHandout 檢查：ID 不重複、每一題收錄的題都判得出角色）；沒設時首頁沒有「依角色練」 */
+    roles: z.array(HandoutRole).min(1).optional(),
     exclusions: z.array(HandoutExclusionEntry),
     /** 整份題庫的預設原因（只能是不收的原因，validateHandout 檢查）：有設時，pptx 講義裡不在 keep、也沒有個別排除的題一律套這個原因（不需要 note） */
     defaultReason: HandoutExclusionReason.optional(),
@@ -241,6 +277,17 @@ export function validateHandout(decksData: unknown, idsData: unknown, bankData: 
       });
     });
     for (const d of decks.decks) if (!grouped.has(d.id)) push(FILES.decks, 'groups', `有分類時每份講義都要屬於一類：${d.id} 沒有分類`);
+  }
+  if (decks.roles) {
+    const roleIds = new Set<string>();
+    decks.roles.forEach((r, ri) => {
+      if (roleIds.has(r.id)) push(FILES.decks, `roles.${ri}.id`, `角色 ID 重複：${r.id}`);
+      roleIds.add(r.id);
+    });
+    bank.questions.forEach((q, qi) => {
+      if (q.status === 'included' && roleOfQuestion(q, decks.roles!) === null)
+        push(FILES.bank, `questions.${qi}`, `有角色表時每一題收錄的題都要判得出角色：${q.deck} 第 ${q.slide} 張（${q.topic}）沒有中任何關鍵字`);
+    });
   }
   /** 說明是否必填依規則表 */
   const noteCheck = (file: string, path: string, ex: { reason: HandoutExclusionReason; note?: string | undefined }) => {

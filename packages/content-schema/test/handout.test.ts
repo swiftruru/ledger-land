@@ -10,6 +10,7 @@ import {
   bankIdProblem,
   handoutFiles,
   isReservedBankId,
+  roleOfQuestion,
   splitHandout,
   validateHandout,
   validateHandoutBanks,
@@ -346,6 +347,34 @@ describe('多題庫（2026-11-29）', () => {
     );
     expect(isReservedBankId('g1')).toBe(true);
     expect(isReservedBankId('gold')).toBe(false);
+  });
+
+  it('roles（2026-11-29）：關鍵字先看 topic 再看情境開頭、依角色順序先中的算；ID 不重複；收錄的題都要判得出角色；題庫 ID 不能長得像角色', () => {
+    const roles = [
+      { id: 'r1', title: '股東', keywords: ['股東'] },
+      { id: 'r2', title: '銀行', keywords: ['銀行', '債權人'] },
+    ];
+    // 情境開頭優先（「你是股東，…」），最早出現的關鍵字算：topic 寫「銀行對股東的看法」仍是股東
+    expect(roleOfQuestion({ topic: '銀行對「股東」的看法', scenario: '你是股東，銀行來電' }, roles)).toBe('r1');
+    expect(roleOfQuestion({ topic: '供應商對「授信條件」的決策', scenario: '' }, [...roles, { id: 'r3', title: '供應商', keywords: ['供應商', '授信'] }])).toBe(
+      'r3',
+    );
+    expect(roleOfQuestion({ topic: '債權人的決策', scenario: '' }, roles)).toBe('r2');
+    // 情境只看開頭 30 字：40 個字後面的「股東」不算，退回 topic
+    expect(roleOfQuestion({ topic: '銀行該怎麼辦', scenario: '財務主管' + '，'.repeat(40) + '股東' }, roles)).toBe('r2');
+    expect(roleOfQuestion({ topic: '現金水位該怎麼設', scenario: '財務主管' }, roles)).toBeNull();
+    const withRoles = (r: unknown) => ({ ...decks, roles: r }) as typeof decks;
+    const topics = bank.questions.filter((q) => q.status === 'included').map((q) => q.topic);
+    const matchAll = [{ id: 'r1', title: '全部', keywords: topics.map((t) => t.slice(0, 2)) }];
+    expect(validateHandout(withRoles(matchAll), ids, bank, 'midterm')).toEqual([]);
+    expect(messages(validateHandout(withRoles([{ id: 'r1', title: '沒人', keywords: ['不會出現的字'] }]), ids, bank, 'midterm'))).toContainEqual(
+      expect.stringContaining('沒有中任何關鍵字'),
+    );
+    expect(messages(validateHandout(withRoles([...matchAll, { id: 'r1', title: '重複', keywords: ['x'] }]), ids, bank, 'midterm'))).toContainEqual(
+      expect.stringContaining('角色 ID 重複'),
+    );
+    expect(isReservedBankId('r1')).toBe(true);
+    expect(isReservedBankId('rate')).toBe(false);
   });
 
   it('defaultReason：只能是不收的原因；pptx 講義不在 keep、沒個別排除的題一律套它（不需要 note），答案衝突的題例外', () => {
