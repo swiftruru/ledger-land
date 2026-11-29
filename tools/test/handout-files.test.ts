@@ -47,6 +47,11 @@ describe('handout-files（真實資料）', () => {
     expect(final!.bank.questions.filter((q: { exclusion?: { reason: string } }) => q.exclusion?.reason === 'ratio')).toHaveLength(49);
     expect(final!.bank.questions.filter((q: { exclusion?: { reason: string } }) => q.exclusion?.reason === 'check')).toHaveLength(7);
     expect(final!.links.links).toHaveLength(0);
+    // 期末的六類（2026-11-29）：每份講義恰好一類
+    const groups = final!.decks.groups as { id: string; decks: string[] }[];
+    expect(groups.map((g) => g.id)).toEqual(['g1', 'g2', 'g3', 'g4', 'g5', 'g6']);
+    expect(groups.flatMap((g) => g.decks).sort()).toEqual(final!.decks.decks.map((d: { id: string }) => d.id).sort());
+    expect(bank!.decks.groups).toBeUndefined();
     const finalIds = final!.bank.questions.map((q: { id: string }) => q.id);
     expect(finalIds.some((id: string) => ids.includes(id))).toBe(false);
     const all = loadAllHandoutIds();

@@ -23,8 +23,8 @@ export const HANDOUT_MAX_OPTIONS = HANDOUT_LETTERS.length;
  */
 export const HANDOUT_BANK_ID_RE = /^[a-z][a-z0-9]*$/;
 export const RESERVED_BANK_IDS = ['all', 'wrong', 'unsure', 'teacher', 'mock', 'list', 'browse', 'history'] as const;
-const DECK_LIKE_ID_RE = /^d[1-9]\d*(s[1-9]\d*)?$/;
-/** 題庫 ID 是保留字（含講義與段的 ID 形式） */
+const DECK_LIKE_ID_RE = /^(d[1-9]\d*(s[1-9]\d*)?|g[1-9]\d*)$/;
+/** 題庫 ID 是保留字（含講義、段與分類的 ID 形式） */
 export const isReservedBankId = (id: string): boolean => (RESERVED_BANK_IDS as readonly string[]).includes(id) || DECK_LIKE_ID_RE.test(id);
 /** 題庫 ID 不合規則時回傳原因，合規則回傳 null */
 export function bankIdProblem(id: string): string | null {
@@ -77,6 +77,8 @@ export const HandoutSource = z.enum(HANDOUT_SOURCES);
 export type HandoutSource = z.infer<typeof HandoutSource>;
 
 const DECK_ID_RE = /^d[1-9]\d*$/;
+/** 分類（好幾份講義的一組，2026-11-29 期末題庫用）的 ID：g1、g2…，和講義、段一樣可以當題組 ID（/exam/<題庫>/g1/） */
+const GROUP_ID_RE = /^g[1-9]\d*$/;
 const SECTION_ID_RE = /^d[1-9]\d*s[1-9]\d*$/;
 /** CSV 題目的鍵：k 加題目文字雜湊的前 12 碼（十六進位），由匯入工具算 */
 const CSV_KEY_RE = /^k[0-9a-f]{12}$/;
@@ -121,11 +123,23 @@ export const HandoutExclusionEntry = z
     related: z.array(SlideRef).optional(),
   })
   .strict();
+/** 講義的分類（2026-11-29）：期末題庫的 18 份講義是同一家公司依序發生的 18 筆交易，依交易性質分成幾類，苦練首頁一類一張卡、整類可以一起練 */
+export const HandoutGroup = z
+  .object({
+    id: z.string().regex(GROUP_ID_RE, '分類的 ID 寫成 g1'),
+    title: z.string().min(1),
+    /** 這一類的講義 ID，依要顯示的順序；每份講義只能屬於一類 */
+    decks: z.array(z.string().regex(DECK_ID_RE)).min(1),
+  })
+  .strict();
+export type HandoutGroup = z.infer<typeof HandoutGroup>;
 export const HandoutDecks = z
   .object({
     $comment: z.string().optional(),
     title: z.string().min(1),
     decks: z.array(HandoutDeck).min(1),
+    /** 選用的分類（validateHandout 檢查：ID 不重複、講義存在、每份講義恰好屬於一類）；沒設時首頁一份講義一張卡 */
+    groups: z.array(HandoutGroup).min(1).optional(),
     exclusions: z.array(HandoutExclusionEntry),
     /** 整份題庫的預設原因（只能是不收的原因，validateHandout 檢查）：有設時，pptx 講義裡不在 keep、也沒有個別排除的題一律套這個原因（不需要 note） */
     defaultReason: HandoutExclusionReason.optional(),
@@ -213,6 +227,21 @@ export function validateHandout(decksData: unknown, idsData: unknown, bankData: 
   if (bank.id !== bankId) push(FILES.bank, 'id', `題庫 ID 要和資料夾一樣是 ${bankId}，檔案裡寫 ${bank.id}`);
   if (decks.defaultReason !== undefined && HANDOUT_EXCLUSION_RULES[decks.defaultReason].included)
     push(FILES.decks, 'defaultReason', `defaultReason 要是不收的原因（${EXCLUDING_REASONS.join('、')}），不能是 ${decks.defaultReason}`);
+  if (decks.groups) {
+    const allDeckIds = new Set(decks.decks.map((d) => d.id));
+    const groupIds = new Set<string>();
+    const grouped = new Map<string, string>();
+    decks.groups.forEach((g, gi) => {
+      if (groupIds.has(g.id)) push(FILES.decks, `groups.${gi}.id`, `分類 ID 重複：${g.id}`);
+      groupIds.add(g.id);
+      g.decks.forEach((deckId, i) => {
+        if (!allDeckIds.has(deckId)) push(FILES.decks, `groups.${gi}.decks.${i}`, `分類 ${g.id} 列了不存在的講義 ${deckId}`);
+        else if (grouped.has(deckId)) push(FILES.decks, `groups.${gi}.decks.${i}`, `講義 ${deckId} 同時在分類 ${grouped.get(deckId)} 與 ${g.id}`);
+        grouped.set(deckId, g.id);
+      });
+    });
+    for (const d of decks.decks) if (!grouped.has(d.id)) push(FILES.decks, 'groups', `有分類時每份講義都要屬於一類：${d.id} 沒有分類`);
+  }
   /** 說明是否必填依規則表 */
   const noteCheck = (file: string, path: string, ex: { reason: HandoutExclusionReason; note?: string | undefined }) => {
     if (HANDOUT_EXCLUSION_RULES[ex.reason].noteRequired && ex.note === undefined)

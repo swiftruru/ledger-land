@@ -187,12 +187,22 @@ function handoutEntry(handout, write) {
       file: write('zh-TW', `handout_${bank.id}_${d.id}`, { id: d.id, bank: bank.id, rev: bank.rev, questions: questions.map(strip) }),
     };
   });
+  // 講義的分類（decks.json 選用的 groups，2026-11-29）：依列出的順序，題數是這一類各講義收錄的題加總；沒設就沒有這個欄位
+  const groups = decks.groups
+    ? decks.groups.map((/** @type {any} */ g) => ({
+        id: g.id,
+        title: g.title,
+        deckIds: g.decks,
+        questionCount: g.decks.reduce((/** @type {number} */ n, /** @type {string} */ id) => n + (deckEntries.find((d) => d.id === id)?.questionCount ?? 0), 0),
+      }))
+    : undefined;
   return {
     id: bank.id,
     title: bank.title,
     rev: bank.rev,
     questionCount: included.length,
     decks: deckEntries,
+    ...(groups ? { groups } : {}),
     review: {
       excluded: review.filter((q) => q.status === 'excluded').length,
       check: review.filter((q) => q.status === 'included').length,
