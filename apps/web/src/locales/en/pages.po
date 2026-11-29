@@ -1435,7 +1435,7 @@ msgstr "Read"
 #. placeholder {4}: n(ds.mastered)
 #: src/pages/Exam.tsx
 msgid "exam.deck.counts"
-msgstr "Read {deckRead} of {deckTotal}, practised {deckPractised} of {deckTotal}, mastered {deckMastered}"
+msgstr "Read {0} of {1}, practised {2} of {3}, mastered {4}"
 
 #. 講義列的進度（短版）：背題瀏覽讀了幾題／共幾題、作答練過幾題、熟練幾題；數字已格式化
 #. js-lingui-explicit-id
