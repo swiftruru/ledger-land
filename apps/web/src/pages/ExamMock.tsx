@@ -28,6 +28,7 @@ import type { ExamBadgeKey } from '../features/badges/exam.ts';
 import { ExamBadgeToast } from '../features/badges/ExamBadgeToast.tsx';
 import { bankStates, runKey } from '../features/exam/bank.ts';
 import { useBankText } from '../features/exam/bank-text.ts';
+import { deckCodeLabel } from '../features/exam/deck-label.ts';
 import { getExamDb, nextState, type QuestionState } from '../features/exam/db.ts';
 import { HandoutQuestionCard } from '../features/exam/HandoutQuestionCard.tsx';
 import { HandoutQuestionReadout } from '../features/exam/HandoutQuestionReadout.tsx';
@@ -300,6 +301,7 @@ function Mock() {
   if (view.kind === 'setup') {
     const total = limitOf(settings.count, idsOf(settings.scope).length);
     const scopeDeck = decks.find((d) => d.id === settings.scope) ?? null;
+    const scopeDeckCode = scopeDeck ? deckCodeLabel(t, scopeDeck) : null;
     const pick = (patch: Partial<MockSettings>) => setSettings((s) => ({ ...s, ...patch }));
     return (
       <>
@@ -323,17 +325,23 @@ function Mock() {
               onChange={(scope) => pick({ scope })}
               options={[
                 { value: 'all', label: t({ id: 'exam.mock.scope.allHandouts', message: '全部講義', comment: '模擬考範圍：這個題庫的全部講義' }) },
+                // 膠囊寫編號（考卷是卷別 A、B，排在講義後面）；可讀名稱講義是「講義 N」、考卷是它的名稱（2026-11-30）
                 ...decks.map((d) => ({
                   value: d.id,
                   label: <span className="ll-num">{d.code}</span>,
-                  ariaLabel: t({ id: 'exam.deck.code', message: `講義 ${d.code}` }),
+                  ariaLabel: deckCodeLabel(t, d) ?? d.title,
                 })),
               ]}
             />
             {/* 膠囊只有編號：選了一份講義時在下面寫出它的名稱（2026-11-29；期末考 18 份都是一筆交易，光看編號分不出來） */}
             {scopeDeck && (
               <p className="ll-exam-hero__note" data-testid="exam-mock-scope-name">
-                <span className="ll-num">{t({ id: 'exam.deck.code', message: `講義 ${scopeDeck.code}` })}</span> <span lang="zh-TW">{scopeDeck.title}</span>
+                {scopeDeckCode !== null && (
+                  <>
+                    <span className="ll-num">{scopeDeckCode}</span>{' '}
+                  </>
+                )}
+                <span lang="zh-TW">{scopeDeck.title}</span>
               </p>
             )}
           </div>

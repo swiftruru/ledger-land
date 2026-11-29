@@ -13,6 +13,7 @@ import type { ExamBadgeKey } from '../features/badges/exam.ts';
 import { ExamBadgeToast } from '../features/badges/ExamBadgeToast.tsx';
 import { useBankText } from '../features/exam/bank-text.ts';
 import { BrowseList } from '../features/exam/BrowseList.tsx';
+import { deckName } from '../features/exam/deck-label.ts';
 import { RoleTag } from '../features/exam/RoleTag.tsx';
 import { BrowseReader } from '../features/exam/BrowseReader.tsx';
 import { readExamBrowseHide, readExamBrowsePos, writeExamBrowseHide, writeExamBrowsePos } from '../features/exam/prefs.ts';
@@ -238,7 +239,7 @@ function Browse({ index, questions, initialMarks }: { index: HandoutManifestEntr
           key={current.id}
           q={current}
           formulas={formulasOf}
-          deckCode={deck?.code ?? ''}
+          deck={deck ?? null}
           sectionTitle={deck && deck.sections.length === 1 ? deck.title : (section?.title ?? '')}
           roleTag={<RoleTag index={index} q={current} />}
           position={sequence.indexOf(current.id) + 1}
@@ -256,8 +257,8 @@ function Browse({ index, questions, initialMarks }: { index: HandoutManifestEntr
           onRead={() => markRead(current)}
           onUnread={() => markUnread(current.id)}
           listHref={hrefOf(scope, show, null)}
-          scopeDeckCode={scopeDeck?.code ?? null}
-          nextDeck={nextDeck ? { code: nextDeck.code, href: hrefOf(nextDeck.id, 'all', null, '') } : null}
+          scopeDeckName={scopeDeck ? deckName(t, scopeDeck) : null}
+          nextDeck={nextDeck ? { name: deckName(t, nextDeck), href: hrefOf(nextDeck.id, 'all', null, '') } : null}
           practiseHref={href(`/${scopeDeck ? scopeDeck.id : 'all'}/`)}
         />
         <ExamBadgeToast keys={newBadges} onDismiss={() => setNewBadges([])} />
