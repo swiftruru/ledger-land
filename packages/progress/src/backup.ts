@@ -32,7 +32,9 @@ export const BACKUP_FORMAT_VERSION_EXTENDED = 2;
 /** 檔案大小上限暫定 5 MB（06 第 4.6 節第 4 步） */
 export const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
 /** 文字備份碼的長度上限（暫定，M2 依實際大小調整）；超過時建議改用備份檔 */
-export const MAX_BACKUP_CODE_LENGTH = 8000;
+/** 文字備份碼的長度上限（字元數）。原本 8000（2026-10-23），2026-11-29 改成 60000：實測重度使用者的進度本體（47 關、約 280 次作答）壓縮後約 17000 字、
+ *  兩個講義題庫都練過的苦練紀錄約 6000 字，隨機 ID 壓不小；剪貼簿與貼上框都跟得上這個長度，上限只是防止貼錯整份檔案進來 */
+export const MAX_BACKUP_CODE_LENGTH = 60000;
 export const BACKUP_CODE_PREFIX = 'LL1:';
 
 /** 備份檔的 data：settings 寫成鍵值物件（06 第 4.6 節的範例） */
