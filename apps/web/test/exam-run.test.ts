@@ -32,7 +32,16 @@ import {
 } from '../src/features/exam/run.ts';
 import { allQuestionIds, isDynamicSet, isSetId, resolveSet } from '../src/features/exam/sets.ts';
 import { isMastered, MASTERY_STREAK, picksOf, statsOf, unsureIdsOf, wrongIdsOf } from '../src/features/exam/stats.ts';
-import { DEFAULT_MOCK_SETTINGS, encodeMockSettings, limitOf, parseCount, parseMockSettings, parseSeconds } from '../src/features/exam/options.ts';
+import {
+  DEFAULT_MOCK_SETTINGS,
+  defaultMockSecondsFor,
+  defaultMockSettingsFor,
+  encodeMockSettings,
+  limitOf,
+  parseCount,
+  parseMockSettings,
+  parseSeconds,
+} from '../src/features/exam/options.ts';
 
 const q = (id: string, answer: string[] = ['B'], rev = 1, answerRev = 1): HandoutQuestionSnapshot => ({
   id,
@@ -449,5 +458,23 @@ describe('模擬考（run.ts 的 mock 模式）', () => {
     expect(parseMockSettings('teacher|7|x')).toEqual(DEFAULT_MOCK_SETTINGS);
     expect(encodeMockSettings({ scope: 'd3', count: 50, seconds: 90 })).toBe('d3|50|90');
     expect(parseMockSettings(encodeMockSettings({ scope: 'all', count: 100, seconds: 45 }))).toEqual({ scope: 'all', count: 100, seconds: 45 });
+  });
+
+  it('每題秒數的預設依題庫（2026-11-29）：期末考 90 秒、其他 60 秒；存過的設定照舊，只有沒存或讀不懂時才用題庫的預設', () => {
+    expect(defaultMockSecondsFor('midterm')).toBe(60);
+    expect(defaultMockSecondsFor('final')).toBe(90);
+    expect(defaultMockSecondsFor('whatever')).toBe(60);
+    expect(defaultMockSettingsFor('final')).toEqual({ scope: 'all', count: 40, seconds: 90 });
+    expect(defaultMockSettingsFor('midterm')).toEqual(DEFAULT_MOCK_SETTINGS);
+    // 沒存過
+    expect(parseMockSettings(null, 'final')).toEqual({ scope: 'all', count: 40, seconds: 90 });
+    expect(parseMockSettings(null, 'midterm')).toEqual({ scope: 'all', count: 40, seconds: 60 });
+    expect(parseMockSettings(undefined)).toEqual(DEFAULT_MOCK_SETTINGS);
+    // 存過的照舊讀自己的（期末考存 60 還是 60、存 0 是不限時）
+    expect(parseMockSettings('d3|50|60', 'final')).toEqual({ scope: 'd3', count: 50, seconds: 60 });
+    expect(parseMockSettings('all|40|0', 'final')).toEqual({ scope: 'all', count: 40, seconds: 0 });
+    // 秒數欄讀不懂才退回題庫的預設；其他欄位不受影響
+    expect(parseMockSettings('d3|50|x', 'final')).toEqual({ scope: 'd3', count: 50, seconds: 90 });
+    expect(parseMockSettings('d3|50', 'final')).toEqual({ scope: 'd3', count: 50, seconds: 90 });
   });
 });

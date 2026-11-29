@@ -82,7 +82,18 @@ export function HandoutQuestionCard({
             {...(multi ? { multi: 'any_correct' as const } : {})}
             answer={
               <>
-                {t({ id: 'exam.feedback.answer', message: `正確答案：${letters}`, comment: '苦練區回饋的正解行；letters 是講義的字母（可能是「B、C」）' })}
+                <p className="ll-exam-q__answer ll-num" data-testid="exam-feedback-answer">
+                  {t({ id: 'exam.feedback.answer', message: `正確答案：${letters}`, comment: '苦練區回饋的正解行；letters 是講義的字母（可能是「B、C」）' })}
+                </p>
+                {/* 正解選項的全文（2026-11-29）：期末考的選項一百多字，只寫字母要捲回去對；多個正解一個一段，前面帶字母 */}
+                {q.answer.map((letter) => (
+                  <HandoutText
+                    key={letter}
+                    text={`${letter}. ${q.options.find((o) => o.letter === letter)?.text ?? ''}`}
+                    className="ll-exam-explain"
+                    testId="exam-feedback-answer-text"
+                  />
+                ))}
                 {note}
               </>
             }

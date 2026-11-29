@@ -6,6 +6,7 @@ import { useState, type ReactNode } from 'react';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { columnsFor } from '../src/components/Segmented.tsx';
 import {
   BackButton,
   Button,
@@ -564,6 +565,60 @@ describe('Segmented（findings foundation-1、foundation-3）', () => {
     await expect.poll(() => group.classList.contains('ll-seg--stack')).toBe(true);
     expect(getComputedStyle(group).gridTemplateColumns.split(' ').length).toBe(2);
     expect(group.getBoundingClientRect().width).toBeLessThanOrEqual(240);
+    screen.unmount();
+  });
+  it('columnsFor：一列放得下是 0；放不下時是最寬的選項放得下幾欄，至少 1、最多選項數（2026-11-29，十八份講義的篩選不再一列一個）', () => {
+    // 四個 56px 的選項加 0 間距、0 外框：一列要 224；240 放得下
+    expect(columnsFor([56, 56, 56, 56], 0, 0, 240, 4)).toBe(0);
+    // 1px 的寬容：量到 223.6 也算放得下
+    expect(columnsFor([56, 56, 56, 56], 0, 0, 223.6, 4)).toBe(0);
+    // 放不下：200 可以放 3 欄（3 × 56 = 168、4 × 56 = 224）
+    expect(columnsFor([56, 56, 56, 56], 0, 0, 200, 4)).toBe(3);
+    // 以前的 2×2 情況仍是 2：120 放兩個 56
+    expect(columnsFor([56, 56, 56, 56], 0, 0, 120, 4)).toBe(2);
+    // 一欄也放不下就每列一個，不會回 0
+    expect(columnsFor([150, 160, 150, 150], 0, 0, 100, 4)).toBe(1);
+    // 間距與外框算進去：寬 300、間距 8、外框 4：k 個 60 加 (k - 1) 個 8 加 4 ≤ 301 → k = 4（4 × 60 + 3 × 8 + 4 = 268；5 欄要 336）
+    expect(columnsFor([60, 60, 60, 60, 60, 60], 8, 4, 300, 6)).toBe(4);
+    // 十九個講義編號（最寬 64）放在 358px（390 螢幕扣左右 16px）：5 欄（5 × 64 = 320；6 欄要 384）
+    expect(
+      columnsFor(
+        Array.from({ length: 19 }, (_, i) => (i === 0 ? 64 : 56)),
+        0,
+        0,
+        358,
+        19,
+      ),
+    ).toBe(5);
+    // 欄數不超過選項數；沒有選項是 0
+    expect(columnsFor([400, 400], 0, 0, 100, 2)).toBe(1);
+    expect(columnsFor([], 0, 0, 100, 0)).toBe(0);
+  });
+  function Many({ width, count }: { width: number; count: number }) {
+    const [v, setV] = useState('all');
+    return (
+      <div style={{ width: `${width}px` }}>
+        <Segmented
+          value={v}
+          label="要看哪一份講義"
+          onChange={setV}
+          options={[{ value: 'all', label: '全部 131' }, ...Array.from({ length: count }, (_, i) => ({ value: `d${i + 1}`, label: String(i + 1) }))]}
+        />
+      </div>
+    );
+  }
+  it('十九個短選項放在 358px 時排成好幾欄的格子（不是一列一個），不會比容器寬', async () => {
+    const screen = await render(<Many width={358} count={18} />);
+    const group = page.getByRole('radiogroup', { name: '要看哪一份講義' }).element();
+    await expect.poll(() => group.classList.contains('ll-seg--stack'), { timeout: 5000 }).toBe(true);
+    const cols = getComputedStyle(group).gridTemplateColumns.split(' ').length;
+    expect(cols).toBeGreaterThanOrEqual(3);
+    expect(cols).toBeLessThan(19);
+    expect(group.getBoundingClientRect().width).toBeLessThanOrEqual(358);
+    for (const r of Array.from(group.querySelectorAll('[role="radio"]'))) {
+      expect(r.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      expect(r.getBoundingClientRect().right).toBeLessThanOrEqual(group.getBoundingClientRect().right + 0.5);
+    }
     screen.unmount();
   });
 });

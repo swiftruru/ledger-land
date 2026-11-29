@@ -238,7 +238,7 @@ function Browse({ index, questions, initialMarks }: { index: HandoutManifestEntr
           q={current}
           formulas={formulasOf}
           deckCode={deck?.code ?? ''}
-          sectionTitle={section?.title ?? ''}
+          sectionTitle={deck && deck.sections.length === 1 ? deck.title : (section?.title ?? '')}
           position={sequence.indexOf(current.id) + 1}
           positionTotal={sequence.length}
           posKind={posKind}

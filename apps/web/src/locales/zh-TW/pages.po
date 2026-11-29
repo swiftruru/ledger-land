@@ -3325,14 +3325,8 @@ msgstr "課程的版面，現行的準則"
 #: src/pages/Exam.tsx
 #: src/pages/ExamList.tsx
 #: src/pages/ExamMock.tsx
-msgid "exam.deck.code"
-msgstr "講義 {0}"
-
-#. 練習頁的標題：一份講義；code 是講義編號
-#. js-lingui-explicit-id
-#. placeholder {0}: set.deck!.code
 #: src/pages/ExamRun.tsx
-msgid "exam.set.deck"
+msgid "exam.deck.code"
 msgstr "講義 {0}"
 
 #. 審核頁每張卡的來源；code 是講義編號、n 是頁次（已格式化）
