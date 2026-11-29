@@ -69,8 +69,19 @@ export interface HandoutManifestEntry {
   /** 收錄（可以練）的題數 */
   questionCount: number;
   decks: HandoutDeckEntry[];
+  /** 講義的分類（2026-11-29，期末題庫依交易性質分六類；期中沒有）：依顯示順序，每份講義恰好屬於一類；ID 形式 g1、g2，可以當題組 ID（/exam/final/g1/ 練整類） */
+  groups?: HandoutGroupEntry[];
   /** 老師審核頁：不收的題（excluded）與照收但請老師確認的題（check）在同一檔 */
   review: { excluded: number; check: number; file: string };
+}
+
+export interface HandoutGroupEntry {
+  id: string;
+  title: string;
+  /** 這一類的講義，依要顯示的順序 */
+  deckIds: string[];
+  /** 這一類收錄的題數（各講義的 questionCount 加總） */
+  questionCount: number;
 }
 
 export interface HandoutDeckEntry {

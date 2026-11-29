@@ -267,6 +267,49 @@ describe('sets 與 stats', () => {
     expect(isSetId('d1s10')).toBe(true);
   });
 
+  it('分類題組（g1）：講義依類內的順序、段依原順序；沒有分類的題庫與不存在的類回 null', () => {
+    const none = { wrongIds: new Set<string>(), unsureIds: new Set<string>() };
+    const deck = (id: string, order: number, questionIds: string[]) => ({
+      id,
+      order,
+      code: `1-${order}`,
+      title: `講義${order}`,
+      questionCount: questionIds.length,
+      sections: [{ id: `${id}s1`, title: '整份', questionIds }],
+      file: `content/zh-TW/handout_${id}.x.json`,
+    });
+    const grouped: HandoutManifestEntry = {
+      ...index,
+      id: 'final',
+      questionCount: 4,
+      decks: [deck('d1', 1, ['hq_g1111111']), deck('d2', 2, ['hq_g2222221', 'hq_g2222222']), deck('d3', 3, ['hq_g3333331'])],
+      groups: [
+        { id: 'g1', title: '籌資', deckIds: ['d3', 'd1'], questionCount: 2 },
+        { id: 'g2', title: '進貨', deckIds: ['d2'], questionCount: 2 },
+      ],
+    };
+    expect(isSetId('g1')).toBe(true);
+    expect(isSetId('g12')).toBe(true);
+    expect(isSetId('g0')).toBe(false);
+    expect(isSetId('g')).toBe(false);
+    expect(isSetId('g1s1')).toBe(false);
+    expect(isDynamicSet('g1')).toBe(false);
+    // 類內的順序是 deckIds 的順序（d3 在 d1 前面），不是講義編號
+    expect(resolveSet(grouped, 'g1', none)).toMatchObject({
+      kind: 'group',
+      deckIds: ['d3', 'd1'],
+      questionIds: ['hq_g3333331', 'hq_g1111111'],
+      title: '籌資',
+      group: { id: 'g1', title: '籌資' },
+    });
+    expect(resolveSet(grouped, 'g2', none)).toMatchObject({ kind: 'group', deckIds: ['d2'], questionIds: ['hq_g2222221', 'hq_g2222222'], title: '進貨' });
+    expect(resolveSet(grouped, 'g3', none)).toBeNull();
+    // 期中題庫沒有分類：g1 是合法的題組 ID 但找不到
+    expect(resolveSet(index, 'g1', none)).toBeNull();
+    // 分類不影響講義與段的題組
+    expect(resolveSet(grouped, 'd2', none)).toMatchObject({ kind: 'deck', questionIds: ['hq_g2222221', 'hq_g2222222'] });
+  });
+
   it('會變動的題組只有錯過的與不熟的：每次進來都重新出題；其他題組沿用存下來的一輪', () => {
     expect(['wrong', 'unsure'].map(isDynamicSet)).toEqual([true, true]);
     expect(['all', 'd1', 'd1s2', 'formula:fm_abcdefgh', 'mock'].map(isDynamicSet)).toEqual([false, false, false, false, false]);

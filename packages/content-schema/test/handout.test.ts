@@ -336,10 +336,14 @@ describe('多題庫（2026-11-29）', () => {
         ),
       ),
     ).toContainEqual(expect.stringContaining('同時在分類 g1 與 g2'));
-    if (all.length > 1)
-      expect(messages(validateHandout(withGroups([{ id: 'g1', title: '一', decks: [all[0]] }]), ids, bank, 'midterm'))).toContainEqual(
-        expect.stringContaining('沒有分類'),
-      );
+    // 兩份講義只分了一份：另一份沒有分類
+    const twoDecks = {
+      ...decks,
+      decks: [...decks.decks, { ...decks.decks[0]!, id: 'd2', order: 2, sections: [{ id: 'd2s1', title: '段', slides: [2, 5] as [number, number] }] }],
+    };
+    expect(messages(validateHandout({ ...twoDecks, groups: [{ id: 'g1', title: '一', decks: ['d1'] }] } as typeof decks, ids, bank, 'midterm'))).toContainEqual(
+      expect.stringContaining('d2 沒有分類'),
+    );
     expect(isReservedBankId('g1')).toBe(true);
     expect(isReservedBankId('gold')).toBe(false);
   });

@@ -14,7 +14,7 @@
 // 題庫層（2026-11-29）：/exam/ 是題庫選擇頁，期中考的頁面都在 /exam/midterm/ 底下；舊網址（/exam/d1/、/exam/mock/、/en/exam/all/）轉到期中考底下並接續進度；
 // 不存在的題庫是「沒有這個題庫」；問老師頁一個題庫一區；徽章頁一個題庫一區。
 // 期末考苦練的介面（2026-11-29）：十八份講義的篩選與範圍排成好幾欄的格子、模擬考範圍下面寫講義名稱、練習頁與錯題清單用講義名稱、只有一段的講義不列各段、
-// 回饋面板寫出正解選項的全文、期末考模擬考每題預設 90 秒。
+// 回饋面板寫出正解選項的全文、期末考模擬考每題預設 90 秒、首頁依交易性質分六類（一類一張可展開的卡，整類一起練 /exam/final/g1/）。
 // 題目內容從建置好的快照讀（content-manifest 的 handouts 與講義檔），測試不寫死任何講義文字。
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { badgeTotals, waitForApp, waitForSw } from './helpers.ts';
@@ -30,6 +30,8 @@ interface Deck {
 interface Index {
   questionCount: number;
   decks: Deck[];
+  /** 講義的分類（期末題庫才有，2026-11-29） */
+  groups?: { id: string; title: string; deckIds: string[]; questionCount: number }[];
   review: { excluded: number; check: number; file: string };
 }
 interface Question {
@@ -1628,7 +1630,7 @@ test.describe('期末考苦練的介面', () => {
     expect(await columnsOf(scopeGroup(page))).toBe(0);
   });
 
-  test('講義用名稱稱呼：練習頁的標題是編號加名稱、只有一段的講義不列各段、回饋寫出正解全文、最需要加強的地方寫講義名稱而不是段名、閱讀頁的來源列', async ({
+  test('講義用名稱稱呼：首頁依交易分六類、練整類、練習頁的標題是編號加名稱、只有一段的講義不列各段、回饋寫出正解全文、最需要加強的地方寫講義名稱而不是段名、閱讀頁的來源列', async ({
     page,
     request,
   }) => {
@@ -1636,21 +1638,65 @@ test.describe('期末考苦練的介面', () => {
     const d9 = idx.decks.find((d) => d.id === 'd9')!;
     expect(d9.sections).toHaveLength(1);
     const qs = await deckQuestions(request, d9);
+    // 分類從 manifest 讀：六類、每份講義恰好屬於一類、g1 到 g6 依序
+    const groups = idx.groups!;
+    expect(groups).toHaveLength(6);
+    expect(groups.map((g) => g.id)).toEqual(['g1', 'g2', 'g3', 'g4', 'g5', 'g6']);
+    expect(groups.flatMap((g) => g.deckIds).sort()).toEqual(idx.decks.map((d) => d.id).sort());
+    const g1 = groups[0]!;
+    const g1Decks = g1.deckIds.map((id) => idx.decks.find((d) => d.id === id)!);
+    expect(g1.questionCount).toBe(g1Decks.reduce((sum, d) => sum + d.questionCount, 0));
+    const g9 = groups.find((g) => g.deckIds.includes('d9'))!;
     await clearAll(page);
     await page.goto(`${FINAL}/`);
     await waitForApp(page);
-    // 一段的講義在首頁是一列（不是卡）：編號加名稱、進度句、點了就練這份；沒有「各段分開練」
-    const deckRow = page.getByTestId('exam-deck-d9');
+    // 首頁：標題「依交易分類練」、一類一張卡依序、沒有頂層的講義清單與講義卡
+    await expect(page.getByRole('heading', { level: 2, name: '依交易分類練' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: '各份講義' })).toHaveCount(0);
+    const cards = page.locator('.ll-exam-deck');
+    await expect(cards).toHaveCount(groups.length);
+    for (const [i, g] of groups.entries()) {
+      await expect(cards.nth(i)).toHaveAttribute('data-testid', `exam-group-${g.id}`);
+      await expect(cards.nth(i).getByRole('heading', { level: 3 })).toHaveText(g.title);
+      await expect(cards.nth(i).getByRole('heading', { level: 3 })).toHaveAttribute('lang', 'zh-TW');
+    }
+    await expect(page.getByTestId('exam-deck-rows')).toHaveCount(0);
+    // 第一類：幾份講義幾題（從 manifest 算）、進度句以整類的題算、「練這一類」連到 /exam/final/g1/
+    const first = page.getByTestId(`exam-group-${g1.id}`);
+    await expect(page.getByTestId(`exam-group-decks-${g1.id}`)).toHaveText(`${g1.deckIds.length} 份講義，${g1.questionCount} 題`);
+    await expect(page.getByTestId(`exam-group-count-${g1.id}`)).toHaveText(`已讀 0／${g1.questionCount} 題，練過 0／${g1.questionCount} 題，熟練 0`);
+    await expect(page.getByTestId(`exam-group-practise-${g1.id}`)).toHaveAttribute('href', new RegExp(`${FINAL}/${g1.id}/$`));
+    // 收合時看不到講義列；展開「各份講義」後是這一類的講義，依類的順序，一列一份
+    await expect(first.getByTestId(`exam-deck-${g1.deckIds[0]}`)).toBeHidden();
+    await first.getByText('各份講義').click();
+    const firstRows = first.locator('[data-testid^="exam-deck-"]:not([data-testid^="exam-deck-count-"])');
+    await expect(firstRows).toHaveCount(g1.deckIds.length);
+    for (const [i, d] of g1Decks.entries()) {
+      await expect(firstRows.nth(i)).toHaveAttribute('data-testid', `exam-deck-${d.id}`);
+      await expect(firstRows.nth(i)).toContainText(`講義 ${d.code} ${d.title}`);
+      await expect(firstRows.nth(i)).toHaveAttribute('href', new RegExp(`${FINAL}/${d.id}/$`));
+    }
+    await expect(first.getByText('各段分開練')).toHaveCount(0);
+    // 講義 9 在它那一類的卡裡：編號加名稱、短版進度句、點了就練這份
+    const g9Card = page.getByTestId(`exam-group-${g9.id}`);
+    await g9Card.getByText('各份講義').click();
+    const deckRow = g9Card.getByTestId('exam-deck-d9');
     await expect(deckRow).toContainText(`講義 ${d9.code} ${d9.title}`);
     await expect(deckRow).toHaveAttribute('href', new RegExp(`${FINAL}/d9/$`));
-    await expect(page.getByTestId('exam-deck-count-d9')).toHaveText(`已讀 0／${d9.questionCount}，練過 0，熟練 0`);
-    await expect(page.getByTestId('exam-deck-rows').locator('li')).toHaveCount(idx.decks.length);
-    await expect(deckRow.getByText('各段分開練')).toHaveCount(0);
-    await expect(page.locator('.ll-exam-deck')).toHaveCount(0);
-    // 期中考的講義有好幾段，仍有「各段分開練」
+    await expect(page.getByTestId('exam-deck-count-d9')).toHaveText(`練過 0／${d9.questionCount}，熟練 0`);
+    // 期中考沒有分類：標題仍是「各份講義」、講義卡有好幾段、仍有「各段分開練」
     await page.goto(`${EXAM}/`);
     await waitForApp(page);
+    await expect(page.getByRole('heading', { level: 2, name: '各份講義' })).toBeVisible();
     await expect(page.getByTestId('exam-deck-d1').getByText('各段分開練')).toHaveCount(1);
+    await expect(page.locator('[data-testid^="exam-group-"]')).toHaveCount(0);
+    // 練整類：標題是類的名稱（標 lang）、題數是整類的題
+    await page.goto(`${FINAL}/${g1.id}/`);
+    await waitForApp(page);
+    const groupH1 = page.getByRole('heading', { level: 1 });
+    await expect(groupH1).toHaveText(g1.title);
+    await expect(groupH1.locator('[lang="zh-TW"]')).toHaveText(g1.title);
+    await expect(card(page)).toContainText(`第 1 題，共 ${g1.questionCount} 題`);
     // 練習頁：標題是「講義 9 名稱」，名稱標 lang
     await page.goto(`${FINAL}/d9/`);
     await waitForApp(page);
