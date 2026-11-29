@@ -14,6 +14,13 @@ msgstr ""
 msgid "exam.mock.unanswered"
 msgstr ", {0} left blank (counted as wrong, not recorded)"
 
+#. 給老師的頁面的統計裡的一段：先不收之外、還想請教老師的題數（已格式化）；開頭的逗號是接在前一段後面
+#. js-lingui-explicit-id
+#. placeholder {0}: n(askRest)
+#: src/pages/ExamTeacher.tsx
+msgid "exam.teacher.skipped.rest"
+msgstr ", and I would like to ask about the other {0} first"
+
 #. 版本號按鈕給螢幕閱讀器唸的後綴（彩蛋）
 #. js-lingui-explicit-id
 #: src/pages/Credits.tsx
@@ -25,6 +32,12 @@ msgstr ", tap to learn the secret of the version number"
 #: src/features/badges/ExamBadgeToast.tsx
 msgid "badges.exam.listSep"
 msgstr ", "
+
+#. 給老師的頁面的統計裡，兩類先不收的題數之間的連接符號
+#. js-lingui-explicit-id
+#: src/pages/ExamTeacher.tsx
+msgid "exam.teacher.skipped.join"
+msgstr " and "
 
 #. triggerLabel 是觸發來源的文字，persistDate 是已格式化的日期
 #. js-lingui-explicit-id
@@ -2574,11 +2587,11 @@ msgstr "The skeleton of every screen. Each page is assembled from its components
 msgid "eggs.hint.flavours"
 msgstr "The tokens panel in the Screen layer has three flavours; try all three."
 
-#. 給老師的頁面的統計：有依老師交代先不收的題（財務指標類、非解讀類型）時用這一句；數字都已格式化
+#. 給老師的頁面的統計：有依老師交代先不收的題時用這一句；skippedKinds 是「財務指標類 N 題」這種片段、restText 是「，其餘 N 題想先請教老師」或空字串；數字都已格式化
 #. js-lingui-explicit-id
 #: src/pages/ExamTeacher.tsx
-msgid "exam.teacher.statsSkipped"
-msgstr "Currently {total} questions are in; {excluded} are not in yet. Of those, {ratio} financial-ratio questions and {other} non-interpretation questions are left out as the teacher asked, and I would like to ask about the rest first; another {check} are in, and I would like the teacher to take a look at them too."
+msgid "exam.teacher.statsSkipped2"
+msgstr "Currently {total} questions are in; {excluded} are not in yet. Of those, {skippedKinds} are left out as the teacher asked{restText}; another {check} are in, and I would like the teacher to take a look at them too."
 
 #. 給老師的頁面的統計：沒有「兩份講義答案不同」的題時用這一句；數字都已格式化
 #. js-lingui-explicit-id
@@ -3442,6 +3455,12 @@ msgstr "Reading"
 msgid "exam.browse.hide.desc"
 msgstr "Answers stay hidden while you read until you press ‘Show answer’; they are left out of the printout too."
 
+#. 給老師的頁面的統計裡的一段：依老師交代先不收的財務指標類題數（已格式化）
+#. js-lingui-explicit-id
+#: src/pages/ExamTeacher.tsx
+msgid "exam.teacher.skipped.ratio"
+msgstr "{ratio} financial-ratio questions"
+
 #. 給老師的頁面的分類標籤：財務指標類的題，老師交代先不收
 #. js-lingui-explicit-id
 #: src/pages/ExamTeacher.tsx
@@ -4093,6 +4112,12 @@ msgstr "A whole chapter works offline: once installed, you can play on the train
 #: src/components/AppearanceSetting.tsx
 msgid "settings.glass.frost"
 msgstr "Frosted"
+
+#. 給老師的頁面的統計裡的一段：依老師交代先不收的非解讀類型題數（已格式化）
+#. js-lingui-explicit-id
+#: src/pages/ExamTeacher.tsx
+msgid "exam.teacher.skipped.other"
+msgstr "{other} non-interpretation questions"
 
 #. 給老師的頁面的分類標籤：不是解讀類型的題，先不收
 #. js-lingui-explicit-id
