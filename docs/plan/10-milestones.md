@@ -603,9 +603,9 @@ D10(c) 決定做完整公式樹與來源分錄，M4 的介面工作量因此最�
 
 **範圍**：
 
-1. 抽題工具與資料檔：`pnpm handout:extract` 在本機讀 `references/handouts/` 的三份 pptx（0-1 會計流程、0-2 企業績效指標、0-3 六大財務分析指標，共 328 題三選一），抽成 `content/handout/` 的 `decks.json`、`ids.json`、`midterm.json`；ID 永不改變，文字變加 `rev`、答案變加 `answerRev`。獨立管線：不經過原創內容的 `loadContentFiles`、`validateBundle`、lock、coverage 與原創性檢查，`check:tw` 不掃題目檔。
+1. 抽題工具與資料檔：`pnpm handout:extract` 在本機讀 `references/handouts/` 的三份 pptx（0-1 會計流程、0-2 企業績效指標、0-3 六大財務分析指標，共 328 題三選一），抽成 `content/handout/` 的 `decks.json`、`ids.json`、`midterm.json`（2026-11-29 起搬到 `content/handout/midterm/`，`midterm.json` 改名 `questions.json`，見本節末的註記）；ID 永不改變，文字變加 `rev`、答案變加 `answerRev`。獨立管線：不經過原創內容的 `loadContentFiles`、`validateBundle`、lock、coverage 與原創性檢查，`check:tw` 不掃題目檔。
 2. 去重與排除：重複題只留一題；兩份講義答案不同與解析有錯字或和公式不合的題不收，放老師審核頁；答案有爭議但不是錯字或公式問題的題照收並列「請老師確認」。
-3. 建置輸出：`content/zh-TW/handout_d1|d2|d3.<hash>.json` 與 `handout_review.<hash>.json`，manifest 加 `handouts` 小索引；題庫檔不進 precache，Service Worker 執行期 CacheFirst（cacheName `ll-handout`）。
+3. 建置輸出：`content/zh-TW/handout_d1|d2|d3.<hash>.json` 與 `handout_review.<hash>.json`（2026-11-29 起檔名帶題庫：`handout_midterm_d1`、`handout_midterm_review`），manifest 加 `handouts` 小索引；題庫檔不進 precache，Service Worker 執行期 CacheFirst（cacheName `ll-handout`）。
 4. 三頁：苦練首頁 `/exam/`（講義與各段的進度，列入 sitemap，歸「闖關」Tab，返回到 `/play/`）、練習 `/exam/<setId>/`（一輪練習，noindex，`?order=random` 打亂選項，返回到 `/exam/`）、老師審核頁 `/exam/teacher/`（沒收錄的題與原因、請老師確認的題；noindex、不進 sitemap、站上沒有連結，只給老師固定連結）。
 5. 作答：選項順序預設和講義一樣、可切成打亂；答完顯示解答與老師的解析原文；題目只有中文，英文站加 `lang="zh-TW"`。
 6. 紀錄：獨立的 IndexedDB 資料庫 `ledgerland-exam`（`attempts`、`questionState`、`runs`）；原本不進備份檔與備份碼，2026-11-05 改成每題的累計跟著備份走（06 第 4.6 節）。
@@ -649,6 +649,8 @@ D10(c) 決定做完整公式樹與來源分錄，M4 的介面工作量因此最�
 - 抽題解析漏字或錯位（pptx 的文字框順序不一定照畫面）：抽完逐題對照講義，審核頁也讓老師看得到沒收錄的題。
 - 練習題公開後和老師自己的考題重疊：由老師掌握（11 第 2 節第 7 列）。
 - 講義改版時 ID 與紀錄錯位：ID 永不改變、文字變只加 `rev`、答案變加 `answerRev`，工具是唯一的寫入者。
+
+**2026-11-29 註記（題庫層）**：老師 2026-11-28 同意期末考 18 份講義的練習題比照期中考收錄，所以講義題庫多一個題庫層（`content/handout/banks.json`，每個題庫一個資料夾），網站的 `/exam/` 變成題庫選擇頁、期中考搬到 `/exam/midterm/…`、期末考在 `/exam/final/…`，舊的期中網址轉址；每個題庫自己的六枚徽章；問老師頁一題庫一區。本節上面寫的 `midterm.json` 現在是 `midterm/questions.json`，`handout_d1` 現在是 `handout_midterm_d1`，其餘規則不變。這原本是 M7 範圍第 7 點的「題庫分區」，提前做了（PR 149 資料層、PR 150 網頁層）；期末題庫的選題政策與每一批的流程見 [14](14-open-questions.md) 第 5.2 節 2026-11-29 的幾列，規格在 [08](08-content-admin.md) 的「講義題庫」一節、[02](02-site-architecture.md) 第 1.1 節、[06](06-pwa-responsive.md) 第 3.1、4.2、4.6 節、[03](03-modules.md) 第 2.10 節，補記在 [M4c 回報](../reports/m4c.md) 第 15 節。
 
 ## 12. M5 跨模組導覽
 
@@ -732,8 +734,8 @@ D10(c) 決定做完整公式樹與來源分錄，M4 的介面工作量因此最�
 5. 表單：使用 `packages/content-schema` 的同一份 schema；`multi_choice` 的判分方式用單選按鈕區分，附說明文字與學習端提示的即時預覽（D12）；預覽使用學習端同一套元件（`packages/web-ui`）。
 6. 發布：輸出靜態快照，通過 `content:check` 後輸出到 git（commit 或 release 附件），學習端照常建置與部署；學習端只讀快照，不放任何登入元件，也不呼叫後台。
 7. 題庫的分區、開關與審核（2026-11-08 改，見 [14](14-open-questions.md) 第 5.2 節；取代原本「M6 的瀏覽器匯入頁放在同一個後台 origin」）：
-   - **分區**：講義題庫多一個「題庫」層（manifest 的 `handouts` 本來就是陣列，學習端目前只讀第一個）。老師用 iClass 的 CSV 給的題各自成一個題庫，不和現有的三份講義混在一起；苦練首頁依題庫分區，「全部題目」「隨機抽」「模擬考」的範圍以題庫為界，使用者自己選要練哪個題庫。
-   - **開關**：後台對每個題庫與每份講義有「開、關」的旗標，關掉的題庫學習端不出現（快照不含它）；M7 之前臨時要關，改 `decks.json` 一個欄位重新部署。
+   - **分區**（已做，2026-11-29，PR 149、150；提前離開 M7）：講義題庫多一個「題庫」層（`content/handout/banks.json`，每個題庫一個資料夾；manifest 的 `handouts` 依它的順序列全部題庫）。網址 `/exam/` 是題庫選擇頁，各題庫的首頁與子頁在 `/exam/<題庫>/` 底下，「全部題目」「隨機抽」「模擬考」「錯題複習」「練習紀錄」的範圍以題庫為界，使用者自己選要練哪個題庫；第一個新題庫是期末考（老師 2026-11-28 同意），老師日後用 iClass 的 CSV 給的題也各自成一個題庫，不和現有的講義混在一起。原本寫「學習端目前只讀第一個」，已不是。
+   - **開關**（M7 仍要做）：後台對每個題庫與每份講義有「開、關」的旗標，關掉的題庫學習端不出現（快照不含它）；M7 之前臨時要關，改 `banks.json` 拿掉那個題庫（或 `decks.json` 拿掉那份講義）重新部署。
    - **審核流程**：老師給 CSV（或 Excel 範本）→ 我用 `pnpm handout:import` 或 `content:import` 匯入 → 我整理（去重與衝突、公式對照、主題、分段、想請教老師的說明）→ 發布。整理這一層是題庫好用的原因，不省。
    - **不做老師自助上傳頁**：老師自己上傳就上線會跳過整理，品質一定比現有題庫差；後台的匯入只給管理者用，匯入結果一律先成草稿、經整理再發布。
    - **CSV 講義的公式對照**：`formula-links.json` 改成也能用題目 ID 指到 CSV 講義的題（現在只能用投影片號，CSV 講義不能掛），匯進來的題整理後深度和現有題庫一樣。
@@ -741,7 +743,7 @@ D10(c) 決定做完整公式樹與來源分錄，M4 的介面工作量因此最�
 
 **不做什麼**：學習者帳號、學習端的線上同步、不重新部署就發布的遠端快照來源、老師自助上傳就上線的匯入頁（2026-11-08 決定，範圍第 7 點）。未採用的方案（比較過）：Git-based CMS（Sveltia、Decap）、Supabase、Firebase、自架後端。
 
-**交付物**：後台（`apps/admin`）、Worker API 與 D1 schema（含 migration）、權限與發布流程的文件、題庫分區與開關、M7 回報。
+**交付物**：後台（`apps/admin`）、Worker API 與 D1 schema（含 migration）、權限與發布流程的文件、題庫開關（分區已於 2026-11-29 先做）、M7 回報。
 
 **完成標準**：
 
@@ -754,7 +756,7 @@ D10(c) 決定做完整公式樹與來源分錄，M4 的介面工作量因此最�
 - [ ] 後台的 origin 獨立，並有自己的 CSP；學習端的 bundle 沒有任何驗證元件（CI 檢查）。
 - [ ] `multi_choice` 表單的判分方式單選按鈕與學習端提示的即時預覽正確。
 - [ ] 秘密只放在 Worker secrets 或 GitHub Actions secrets，沒有 `VITE_` 前綴的秘密（CI 檢查）。
-- [ ] 題庫分區（2026-11-08 加）：學習端能讀多個題庫，苦練首頁依題庫分區，「全部題目」「隨機抽」「模擬考」的範圍以題庫為界，使用者可以只選一個題庫（E2E）。
+- [x] 題庫分區（2026-11-08 加）：學習端能讀多個題庫，苦練首頁依題庫分區，「全部題目」「隨機抽」「模擬考」的範圍以題庫為界，使用者可以只選一個題庫（E2E）。（2026-11-29 提前完成：PR 149 的 `banks.json` 與 `validateHandoutBanks`、PR 150 的 `/exam/` 題庫選擇頁與 `/exam/<題庫>/…`；`exam.spec.ts` 加題庫層與舊網址轉址的案例；本機預覽驗過，正式站的驗證記在 [M4c 回報](../reports/m4c.md) 第 15 節）
 - [ ] 題庫開關（2026-11-08 加）：後台關掉的題庫或講義不在學習端的快照裡，開回來後 ID 與學生的紀錄都還對得上（有測試）。
 - [ ] 後台的匯入只給管理者用，匯入結果一律先成草稿（有測試）；CSV 講義的題能用題目 ID 掛公式對照（`content:check` 擋不存在的 ID）。
 - [ ] 通過第 4 節的驗收閘門，並完成一次安全檢查。
@@ -765,6 +767,7 @@ D10(c) 決定做完整公式樹與來源分錄，M4 的介面工作量因此最�
 - D 系列都已決定：D10(e)（Cloudflare Access 加 Workers 加 D1）、D10(g)（沒有 review 狀態）、D3（repo 公開，所以草稿只存在 D1）、D4（同一家主機）、D12（判分方式的表單）。
 - 已決定（2026-11-08，[14](14-open-questions.md) 第 5.2 節）：不做老師自助上傳頁；老師的題經我匯入與整理再發布；題庫分區與開關進 M7 的範圍。老師是否自己操作後台（T34 第 (3) 問）因此不再是前提。
 - 已決定（2026-11-09，使用者）：Cloudflare 只用免費方案的功能，要付費才有的功能一律不用、不升級方案。V10 不通過就直接走 IdP 的兩步驟驗證；免費額度不夠時縮小範圍或換做法，不是付費。
+- 已做（2026-11-29）：題庫分區提前離開 M7（PR 149、150，[14](14-open-questions.md) 第 5.2 節 2026-11-29）；M7 的題庫範圍剩開關與「匯入、整理、發布」的審核流程。
 - 仍待處理：【待實測 V10】的結果；後台的子網域。【待實測 V16】原本只服務 Git-based 後台，D10(e) 不採用後不再是 M7 的前提。
 
 **主要風險**：Worker API 與後台介面都要自己寫，單人維運的負擔；V10 不可行時兩步驟驗證要改走 IdP；免費額度是硬上限（2026-11-09 決定不升級付費方案），用量接近時要先縮範圍；學習端主機、DNS、統計與後台都在 Cloudflare，供應商集中的風險見 [11 風險與授權](11-risks-license.md) 第 2 節。
