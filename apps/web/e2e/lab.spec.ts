@@ -1895,15 +1895,29 @@ test.describe('來源面板載入失敗或還沒好（M4b）', () => {
       blocked = false;
     };
   }
-  /** 有提示；放行之後再試一次：Chromium 就開了。WebKit 把失敗的動態 import 記在模組表裡、不會再發請求，所以提示換成重新載入，載入之後整頁正常 */
-  async function expectToastThenRetry(page: Page, toasts: string, release: () => void, browserName: string): Promise<void> {
+  /**
+   * 有提示；放行之後再試一次，依瀏覽器的實際行為分兩條路：會重新請求失敗的動態 import 的引擎（Chromium，Playwright 1.65 起的 WebKit 也是）
+   * 面板就開了；把失敗記在模組表裡、不再發請求的引擎（1.65 之前的 WebKit）提示換成重新載入，載入之後整頁正常。
+   * 不依 browserName 寫死（2026-11-30：WebKit 升版後行為變了，寫死的那一支在 main 紅燈），而是看再試一次之後哪個先出現。
+   */
+  async function expectToastThenRetry(page: Page, toasts: string, release: () => void): Promise<void> {
     const region = page.getByTestId(toasts);
     await expect(region).toContainText('讀不到這個數字的來源，可能是離線了。');
     await expect(page.getByTestId('lab-trace')).toHaveCount(0);
     release();
     await region.getByRole('button', { name: '再試一次' }).click();
-    if (browserName === 'webkit') {
-      await expect(region).toContainText('還是讀不到這個數字的來源');
+    const outcome = await expect
+      .poll(
+        async () => {
+          if ((await page.getByTestId('lab-trace').count()) > 0) return 'opened';
+          if ((await region.textContent())?.includes('還是讀不到這個數字的來源')) return 'stuck';
+          return null;
+        },
+        { timeout: 10_000 },
+      )
+      .not.toBeNull()
+      .then(async () => ((await page.getByTestId('lab-trace').count()) > 0 ? 'opened' : 'stuck'));
+    if (outcome === 'stuck') {
       await expect(page.getByTestId('lab-trace')).toHaveCount(0);
       await region.getByRole('button', { name: '重新載入' }).click();
       await expect(region).toHaveText('');
@@ -1914,7 +1928,7 @@ test.describe('來源面板載入失敗或還沒好（M4b）', () => {
     await expect(region).not.toContainText('讀不到這個數字的來源');
   }
 
-  test('步驟頁：面板的模組載不到時有提示，再試一次就開', async ({ page, browserName }) => {
+  test('步驟頁：面板的模組載不到時有提示，再試一次就開', async ({ page }) => {
     const release = await failUntilReleased(page, TRACE_CHUNK);
     await page.goto(DEMO7);
     await waitForApp(page);
@@ -1923,27 +1937,28 @@ test.describe('來源面板載入失敗或還沒好（M4b）', () => {
       await expect(page.getByTestId('lab-stage-title')).toContainText(`階段 ${s}／9`);
     }
     await page.locator('#ll-lab-table-is [data-line="is_revenue"] [data-testid="lab-trace-value"]').click();
-    await expectToastThenRetry(page, 'lab-toasts', release, browserName);
+    await expectToastThenRetry(page, 'lab-toasts', release);
   });
 
-  test('指標實驗室：面板的模組載不到時有提示，再試一次就開', async ({ page, browserName }) => {
+  test('指標實驗室：面板的模組載不到時有提示，再試一次就開', async ({ page }) => {
     const release = await failUntilReleased(page, TRACE_CHUNK);
     await page.goto('/lab/ratios/');
     await waitForApp(page);
     await page.getByTestId('lab-trace-ratio').first().click();
-    await expectToastThenRetry(page, 'lab-ratios-toasts', release, browserName);
+    await expectToastThenRetry(page, 'lab-ratios-toasts', release);
   });
 
-  test('自由實驗：面板的模組載不到時有提示，再試一次就開', async ({ page, browserName }) => {
+  test('自由實驗：面板的模組載不到時有提示，再試一次就開', async ({ page }) => {
     const release = await failUntilReleased(page, TRACE_CHUNK);
     await page.goto('/lab/sandbox/');
     await waitForApp(page);
     await page.getByTestId('lab-sandbox-result').getByTestId('lab-trace-value').first().click();
-    await expectToastThenRetry(page, 'lab-sandbox-toasts', release, browserName);
+    await expectToastThenRetry(page, 'lab-sandbox-toasts', release);
   });
 
   test('核心載不到時點恆等式的數字：有提示，之後核心載好面板也不會自己彈出來', async ({ page, browserName }) => {
-    test.skip(browserName === 'webkit', 'WebKit 不會重新請求失敗的動態 import：同一份文件裡核心不會再載好，所以面板也不可能自己彈出來');
+    // 1.65 之前的 WebKit 不會重新請求失敗的動態 import（同一份文件裡核心不會再載好，面板也不可能自己彈出來）；新版會重發了，但這一條只在 Chromium 與 Firefox 驗就夠
+    test.skip(browserName === 'webkit', '舊版 WebKit 不會重新請求失敗的動態 import，這一條只在 Chromium 與 Firefox 驗');
     const release = await failUntilReleased(page, CORE_CHUNK);
     await page.goto(DEMO7);
     await waitForApp(page);
@@ -1960,12 +1975,12 @@ test.describe('來源面板載入失敗或還沒好（M4b）', () => {
     await expect(region).not.toContainText('讀不到這個數字的來源');
   });
 
-  test('核心載不到時點恆等式的數字：提示裡的再試一次載好核心就開', async ({ page, browserName }) => {
+  test('核心載不到時點恆等式的數字：提示裡的再試一次載好核心就開', async ({ page }) => {
     const release = await failUntilReleased(page, CORE_CHUNK);
     await page.goto(DEMO7);
     await waitForApp(page);
     await page.getByTestId('lab-equation').getByTestId('lab-trace-value').first().click();
-    await expectToastThenRetry(page, 'lab-toasts', release, browserName);
+    await expectToastThenRetry(page, 'lab-toasts', release);
   });
 
   test('名詞索引還沒好時點恆等式的數字：面板等名稱齊了才開，不會出現原始線 ID', async ({ page }) => {
