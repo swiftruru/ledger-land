@@ -470,18 +470,6 @@ msgstr "先看名詞圖鑑"
 msgid "lab.home.startDemo"
 msgstr "先看示範"
 
-#. 首頁苦練入口卡的說明
-#. js-lingui-explicit-id
-#: src/pages/Home.tsx
-msgid "home.exam.desc"
-msgstr "先讀題、再練習、最後模擬考；題目與答案照講義"
-
-#. 「我的」學習群組苦練列的說明
-#. js-lingui-explicit-id
-#: src/pages/Me.tsx
-msgid "me.exam.desc"
-msgstr "先讀題、再練習、最後模擬考；題目與答案照講義"
-
 #. 依名稱排序、不分組時的標題
 #. js-lingui-explicit-id
 #: src/pages/Terms.tsx
@@ -1603,13 +1591,17 @@ msgstr "有新版本可以使用"
 msgid "chapter.note.examScope"
 msgstr "期中考範圍以老師公告為準。"
 
-#. 苦練區首頁的標題；入口與 Tab 的 also 都用這個名稱
-#. 苦練區首頁的標題；入口與 Tab 的 also 都用這個名稱
+#. 首頁苦練入口卡的說明（2026-11-29 起有兩個題庫）
 #. js-lingui-explicit-id
 #: src/pages/Home.tsx
+msgid "home.exam.banks.desc"
+msgstr "期中考與期末考講義的練習題，答錯的題會留下來複習"
+
+#. 「我的」學習群組苦練列的說明（2026-11-29 起有兩個題庫）
+#. js-lingui-explicit-id
 #: src/pages/Me.tsx
-msgid "exam.title"
-msgstr "期中考苦練"
+msgid "me.exam.banks.desc"
+msgstr "期中考與期末考講義的練習題，答錯的題會留下來複習"
 
 #. 名詞卡的狀態（給螢幕閱讀器）：還沒收進圖鑑；只是收藏狀態，內容照樣能讀
 #. js-lingui-explicit-id
@@ -2047,6 +2039,14 @@ msgstr "繼續複習"
 #: src/features/quest-map-overlays/LevelCodeOverlay.tsx
 msgid "play.code.hint"
 msgstr "老師寫在黑板或投影片上的 <0>8 碼</0>代號；大小寫、空白與連字號都可以省略。"
+
+#. 題庫選擇頁的標題；首頁與「我的」的入口也用這個名稱
+#. 題庫選擇頁的標題；首頁與「我的」的入口也用這個名稱
+#. js-lingui-explicit-id
+#: src/pages/Home.tsx
+#: src/pages/Me.tsx
+msgid "exam.drills.title"
+msgstr "考試苦練"
 
 #. 分類題的分類格（要素）
 #. js-lingui-explicit-id

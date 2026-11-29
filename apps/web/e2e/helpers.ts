@@ -1,4 +1,11 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+
+/** 徽章頁的總數（03 第 2.10 節）：章節 14、特別 1，加每個講義題庫 6 枚；題庫數從 manifest 讀，加題庫時測試不必改 */
+export async function badgeTotals(request: APIRequestContext): Promise<{ banks: number; exam: number; total: number }> {
+  const m = (await (await request.get('/content/content-manifest.json')).json()) as { handouts?: unknown[] };
+  const banks = m.handouts?.length ?? 0;
+  return { banks, exam: banks * 6, total: 14 + 1 + banks * 6 };
+}
 
 /** 監聽 CSP 違規（09 第 10.2 節）：頁面建立後立刻掛上，測試結尾斷言為空 */
 export async function watchCsp(page: Page): Promise<() => Promise<void>> {

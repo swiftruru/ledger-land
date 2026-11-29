@@ -2,7 +2,7 @@
 // 只有主要按鈕「讀完了，下一題」會把這一題記成已讀；左右兩顆只是翻頁，翻過去不算讀完。已讀的題可以在最上面「改回未讀」。
 // 範圍的最後一題按下「讀完了」後換成結束卡。頁面以題目 ID 當 key 重掛，所以「看答案」與結束卡的狀態每一題都從頭開始。
 import { useLingui } from '@lingui/react/macro';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { formatNumber } from '@ledgerland/i18n';
 import { ArrowRightIcon, Badge, Button, Card, CaretLeftIcon, CaretRightIcon, CheckIcon, IconButton, PlayIcon, ProgressBar, Switch } from '@ledgerland/web-ui';
 import type { HandoutQuestionSnapshot } from '../../lib/content.ts';
@@ -16,6 +16,8 @@ export interface BrowseReaderProps {
   formulas: FormulasOfQuestion;
   deckCode: string;
   sectionTitle: string;
+  /** 來源列最後的角色標籤（RoleTag；期中考沒有角色時是 null，2026-11-29） */
+  roleTag?: ReactNode;
   /** 這一題是第幾題（從 1 起算）與一共幾題：平常照範圍，搜尋中照搜尋結果 */
   position: number;
   positionTotal: number;
@@ -47,6 +49,7 @@ export function BrowseReader({
   formulas,
   deckCode,
   sectionTitle,
+  roleTag,
   position,
   positionTotal,
   posKind,
@@ -157,6 +160,7 @@ export function BrowseReader({
               <span className="ll-num">{t({ id: 'exam.deck.code', message: `講義 ${deck.code}` })}</span>
               <span lang="zh-TW">{sectionTitle}</span>
               <span className="ll-num">{t({ id: 'exam.q.slide', message: `第 ${n(q.slide)} 頁` })}</span>
+              {roleTag}
             </>
           }
         >

@@ -27,8 +27,11 @@ export interface WeakArea {
   /** 段 ID（d1s2）或公式 ID（fm_…） */
   id: string;
   title: string;
-  /** 段所屬講義的編號（公式沒有） */
+  /** 段所屬講義的編號與標題（公式沒有） */
   deckCode?: string;
+  deckTitle?: string;
+  /** 段所屬講義有幾段（只有一段時清單不必再寫段名；公式沒有） */
+  sectionCount?: number;
   /** 還沒熟練的題數 */
   open: number;
   /** 這些題累計答錯幾次 */
@@ -67,7 +70,17 @@ export function weakSections(
   const decks = [...index.decks].sort((a, b) => a.order - b.order);
   let order = 0;
   return rank(
-    decks.flatMap((d) => d.sections.map((s) => ({ id: s.id, title: s.title, deckCode: d.code, ...tally(s.questionIds, states, clock), order: order++ }))),
+    decks.flatMap((d) =>
+      d.sections.map((s) => ({
+        id: s.id,
+        title: s.title,
+        deckCode: d.code,
+        deckTitle: d.title,
+        sectionCount: d.sections.length,
+        ...tally(s.questionIds, states, clock),
+        order: order++,
+      })),
+    ),
     limit,
   );
 }

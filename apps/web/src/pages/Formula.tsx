@@ -23,6 +23,7 @@ import {
   TopBar,
   useUiLabels,
 } from '@ledgerland/web-ui';
+import { bankOfQuestion, bankPath, MIDTERM_BANK } from '../features/exam/bank.ts';
 import { formulaReturnPath, formulaReturnSearch } from '../features/formulas/catalogue.ts';
 import { FormulaSections } from '../features/formulas/FormulaSections.tsx';
 import { useFormulaCategoryLabel } from '../features/formulas/useFormulaCategoryLabel.ts';
@@ -30,7 +31,9 @@ import {
   ContentLoadError,
   loadFormulaDetail,
   loadFormulaIndex,
+  loadHandoutBanks,
   type FormulaIndexEntry,
+  type HandoutManifestEntry,
   type FormulaLinkRelation,
   type FormulaSnapshot,
 } from '../lib/content.ts';
@@ -60,6 +63,8 @@ function FormulaPage({ retried, onRetry }: { retried: boolean; onRetry: () => vo
   const [formula, setFormula] = useState<FormulaSnapshot | null | undefined>(undefined);
   const [index, setIndex] = useState<readonly FormulaIndexEntry[]>([]);
   const [altLabel, setAltLabel] = useState<string | null>(null);
+  /** 講義題庫的清單：相關題在哪個題庫，連到苦練時要帶（2026-11-29）；讀不到時退回期中考 */
+  const [banks, setBanks] = useState<readonly HandoutManifestEntry[]>([]);
   const [error, setError] = useState<ContentLoadError | null>(null);
   const errorTitleId = useId();
   const relatedId = useId();
@@ -82,10 +87,12 @@ function FormulaPage({ retried, onRetry }: { retried: boolean; onRetry: () => vo
       loadFormulaDetail(formulaId, locale),
       loadFormulaIndex(locale).catch((): FormulaIndexEntry[] => []),
       loadFormulaIndex(other).catch((): FormulaIndexEntry[] => []),
+      loadHandoutBanks().catch((): HandoutManifestEntry[] => []),
     ]).then(
-      ([mine, list, theirs]) => {
+      ([mine, list, theirs, bankList]) => {
         if (!alive) return;
         setIndex(list);
+        setBanks(bankList);
         setAltLabel(theirs.find((f) => f.id === formulaId)?.label ?? null);
         setFormula(mine ?? null);
       },
@@ -168,6 +175,9 @@ function FormulaPage({ retried, onRetry }: { retried: boolean; onRetry: () => vo
   };
   const questionTotal = RELATIONS.reduce((sum, r) => sum + formula.questions[r].length, 0);
   const questionTotalText = n(questionTotal);
+  // 相關題都在同一個題庫（content/handout/<題庫>/formula-links.json）：連到苦練時帶那個題庫，查不到退回期中考
+  const firstQuestion = RELATIONS.flatMap((r) => formula.questions[r])[0]?.id;
+  const bank = (firstQuestion === undefined ? null : bankOfQuestion(banks, firstQuestion)) ?? MIDTERM_BANK;
   const termHref = localePath(locale, `/terms/${formula.termRef}/`);
 
   return (
@@ -205,7 +215,13 @@ function FormulaPage({ retried, onRetry }: { retried: boolean; onRetry: () => vo
           </p>
           {/* 一輪只練這些題（formula:<id> 題組，依講義順序；答完的回饋有「相關公式」膠囊回到這裡） */}
           <div className="ll-fx-practise">
-            <Button variant="primary" size="md" icon={<PlayIcon />} href={localePath(locale, `/exam/formula:${formula.id}/`)} data-testid="formula-practise">
+            <Button
+              variant="primary"
+              size="md"
+              icon={<PlayIcon />}
+              href={localePath(locale, bankPath(bank, `/formula:${formula.id}/`))}
+              data-testid="formula-practise"
+            >
               {t({
                 id: 'formula.practise',
                 message: `練習相關題目（${questionTotalText} 題）`,
@@ -217,7 +233,7 @@ function FormulaPage({ retried, onRetry }: { retried: boolean; onRetry: () => vo
               variant="secondary"
               size="md"
               icon={<CardsIcon />}
-              href={localePath(locale, `/exam/browse/?formula=${formula.id}`)}
+              href={localePath(locale, bankPath(bank, `/browse/?formula=${formula.id}`))}
               data-testid="formula-browse"
             >
               {t({ id: 'formula.browse', message: '在背題瀏覽讀', comment: '公式條目頁的次要按鈕：到背題瀏覽，只列這條公式的相關題' })}
@@ -236,7 +252,7 @@ function FormulaPage({ retried, onRetry }: { retried: boolean; onRetry: () => vo
                 {formula.questions[r].map((q) => (
                   <NavRow
                     key={q.id}
-                    href={localePath(locale, `/exam/browse/?formula=${formula.id}&q=${q.id}`)}
+                    href={localePath(locale, bankPath(bank, `/browse/?formula=${formula.id}&q=${q.id}`))}
                     icon={<CardsIcon />}
                     title={q.topic}
                     size="compact"

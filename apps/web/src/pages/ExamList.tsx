@@ -1,18 +1,21 @@
-// 錯題複習的清單（2026-11-13 改寫；之前是「錯過與還不熟的題」，M4c 第二批；02 第 1.1 節）：/exam/list/，?tab=review 或 mastered 換分頁。
+// 錯題複習的清單（2026-11-13 改寫；之前是「錯過與還不熟的題」，M4c 第二批；02 第 1.1 節）：/exam/<題庫>/list/，?tab=review 或 mastered 換分頁；只看這個題庫的題（features/exam/bank.ts）。
 // 答錯過的題分三個階段（features/exam/stats.ts）：待訂正、複習中、已熟練。頁面由上到下：進度（已熟練／答錯過的題）與「練今天的錯題」、
 // 最需要加強的地方（還沒熟練的錯題最多的段與公式，features/exam/notebook.ts）、三個分頁的題目清單（依講義分組，每題一個展開列，
 // 標題下面一行寫離熟練還差什麼，展開是唯讀的題目並標出最近一次選的選項）。只載有錯題的講義檔；純瀏覽，不寫紀錄。noindex。
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { formatNumber, localePath } from '@ledgerland/i18n';
+import { formatNumber } from '@ledgerland/i18n';
 import { Badge, Button, Card, Disclosure, EmptyState, ErrorState, PlayIcon, ProgressBar, Segmented, TextLink, TopBar } from '@ledgerland/web-ui';
+import { bankStates } from '../features/exam/bank.ts';
+import { useBankText } from '../features/exam/bank-text.ts';
 import { deviceClock } from '../features/exam/day.ts';
 import { getExamDb, type QuestionState } from '../features/exam/db.ts';
 import { HandoutQuestionReadout } from '../features/exam/HandoutQuestionReadout.tsx';
 import { stageGroups, weakFormulas, weakSections, WRONG_STAGES } from '../features/exam/notebook.ts';
 import { allQuestionIds } from '../features/exam/sets.ts';
 import { isRepeatWrong, needOf, nextStepOf, stageOf, wrongStatsOf, type WrongStage } from '../features/exam/stats.ts';
+import { useExamBank } from '../features/exam/useExamBank.ts';
 import { FormulaPills, useFormulasOfQuestions } from '../features/formulas/FormulaPills.tsx';
 import {
   loadFormulaIndex,
@@ -23,7 +26,6 @@ import {
   type HandoutQuestionSnapshot,
 } from '../lib/content.ts';
 import { usePageReady } from '../lib/page-ready.tsx';
-import { useLocale } from '../lib/useLocale.ts';
 import '../styles/exam.css';
 
 type State =
@@ -40,26 +42,31 @@ type State =
 const isStage = (x: string | null): x is WrongStage => x !== null && (WRONG_STAGES as readonly string[]).includes(x);
 
 export default function ExamList() {
+  const { bank } = useExamBank();
+  return <List key={bank} />;
+}
+
+function List() {
   const { t } = useLingui();
   const formulasOf = useFormulasOfQuestions();
-  const locale = useLocale();
-  const href = (p: string) => localePath(locale, p);
+  const { bank, locale, href, site } = useExamBank();
+  const text = useBankText(bank);
   const [search, setSearch] = useSearchParams();
   const [state, setState] = useState<State>({ kind: 'loading' });
 
   useEffect(() => {
     let alive = true;
     (async (): Promise<State> => {
-      const index = await loadHandoutIndex();
+      const index = await loadHandoutIndex(bank);
       if (!index) return { kind: 'error' };
       const list = await getExamDb()
         .allStates()
         .catch(() => [] as QuestionState[]);
-      const states = new Map(list.map((s) => [s.questionId, s]));
+      const states = bankStates(new Map(list.map((s) => [s.questionId, s])), index);
       // 只載有錯題的講義檔（三個階段的題都要能展開）
       const clock = deviceClock();
       const decks = index.decks.filter((d) => d.sections.some((s) => s.questionIds.some((id) => stageOf(states.get(id), clock) !== null)));
-      const [files, formulas] = await Promise.all([Promise.all(decks.map((d) => loadHandoutDeck(d.id))), loadFormulaIndex(locale).catch(() => [])]);
+      const [files, formulas] = await Promise.all([Promise.all(decks.map((d) => loadHandoutDeck(bank, d.id))), loadFormulaIndex(locale).catch(() => [])]);
       const questions = new Map(files.flatMap((f) => f.questions).map((q) => [q.id, q] as const));
       return { kind: 'ok', index, states, questions, formulas };
     })().then(
@@ -69,16 +76,16 @@ export default function ExamList() {
     return () => {
       alive = false;
     };
-  }, [locale]);
+  }, [locale, bank]);
   usePageReady(state.kind !== 'loading');
 
   const topBar = (
     <TopBar
       title={t({ id: 'exam.list.title', message: '錯題複習', comment: '錯題複習清單頁的標題' })}
       titleId="ll-exam-list-title"
-      backHref={href('/exam/')}
-      backLabel={t({ id: 'exam.run.back', message: '回到期中考苦練' })}
-      backShortLabel={t({ id: 'exam.run.back.short', message: '苦練' })}
+      backHref={href('/')}
+      backLabel={text.back}
+      backShortLabel={text.short}
     />
   );
   if (state.kind === 'loading') return topBar;
@@ -120,7 +127,7 @@ export default function ExamList() {
             comment: '錯題複習清單頁空狀態的說明',
           })}
           action={
-            <Button variant="primary" icon={<PlayIcon />} href={href('/exam/all/')}>
+            <Button variant="primary" icon={<PlayIcon />} href={href('/all/')}>
               {t({ id: 'exam.start.order', message: '依講義順序練' })}
             </Button>
           }
@@ -192,7 +199,7 @@ export default function ExamList() {
         </div>
         {stats.due > 0 ? (
           <div className="ll-exam-hero__actions">
-            <Button variant="primary" size="md" icon={<PlayIcon />} href={href('/exam/wrong/')} data-testid="exam-list-practise">
+            <Button variant="primary" size="md" icon={<PlayIcon />} href={href('/wrong/')} data-testid="exam-list-practise">
               {t({ id: 'exam.start.wrong', message: `練今天的錯題（${n(stats.due)} 題）` })}
             </Button>
           </div>
@@ -207,7 +214,7 @@ export default function ExamList() {
           </p>
         )}
         <p className="ll-exam-run__hint" data-testid="exam-list-history">
-          <TextLink href={href('/exam/history/')}>
+          <TextLink href={href('/history/')}>
             {t({ id: 'exam.list.toHistory', message: '看每天的練習紀錄', comment: '錯題複習清單頁進度卡裡的連結：每天練了幾題的練習紀錄頁' })}
           </TextLink>
         </p>
@@ -220,8 +227,10 @@ export default function ExamList() {
           <ul className="ll-exam-weak" data-testid="exam-weak-sections">
             {sections.map((a) => (
               <li key={a.id}>
-                <TextLink href={href(`/exam/${a.id}/`)}>
-                  <span className="ll-num">{t({ id: 'exam.deck.code', message: `講義 ${a.deckCode ?? ''}` })}</span> <span lang="zh-TW">{a.title}</span>
+                {/* 編號加名稱：有好幾段的講義寫段名（期中考，講義名稱太長）；只有一段的講義寫講義名稱（期末考每份只有一段，段名都一樣，分不出是哪一筆交易；2026-11-29） */}
+                <TextLink href={href(`/${a.id}/`)}>
+                  <span className="ll-num">{t({ id: 'exam.deck.code', message: `講義 ${a.deckCode ?? ''}` })}</span>{' '}
+                  <span lang="zh-TW">{(a.sectionCount ?? 1) > 1 ? a.title : (a.deckTitle ?? a.title)}</span>
                 </TextLink>
                 <span className="ll-exam-weak__count ll-num">{openCount(a.open)}</span>
               </li>
@@ -235,7 +244,7 @@ export default function ExamList() {
               <ul className="ll-exam-weak" data-testid="exam-weak-formulas">
                 {weakFormulaList.map((a) => (
                   <li key={a.id}>
-                    <TextLink href={href(`/formulas/${a.id}/`)}>{a.title}</TextLink>
+                    <TextLink href={site(`/formulas/${a.id}/`)}>{a.title}</TextLink>
                     <span className="ll-exam-weak__count ll-num">{openCount(a.open)}</span>
                   </li>
                 ))}

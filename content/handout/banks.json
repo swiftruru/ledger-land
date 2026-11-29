@@ -1,0 +1,7 @@
+{
+  "$comment": "講義題庫的清單（08 的講義題庫一節）：每個 ID 對應 content/handout/<id>/ 一個資料夾（decks.json、ids.json、questions.json，可選 formula-links.json）。順序就是網站列題庫的順序；ID 只能小寫字母開頭加小寫字母與數字，而且不能用網址 /exam/ 底下已經有的字（all、wrong、unsure、teacher、mock、list、browse、history 與 d1、d2s3 這種講義或段的 ID）。沒列在這裡的資料夾會被 content:check 擋下。",
+  "banks": [
+    "midterm",
+    "final"
+  ]
+}

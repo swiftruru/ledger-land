@@ -1,7 +1,18 @@
 // 苦練紀錄跟著備份走（features/exam/backup.ts）：匯出成一列一列的精簡格式、驗證與還原、合併規則（最近練的為準、匯入幾次都一樣）、覆蓋
 import { describe, expect, it } from 'vitest';
 import { memoryExamDb, nextState, type QuestionState } from '../src/features/exam/db.ts';
-import { EXAM_BACKUP_VERSION, exportExamBackup, importExamBackup, mergeExamStates, parseExamBackup, pickState } from '../src/features/exam/backup.ts';
+import {
+  EXAM_BACKUP_EPOCH,
+  EXAM_BACKUP_VERSION,
+  exportExamBackup,
+  importExamBackup,
+  mergeExamStates,
+  parseExamBackup,
+  pickState,
+} from '../src/features/exam/backup.ts';
+
+/** 第 3 版的時間欄位：自起點起算的小時數 */
+const hoursOf = (iso: string) => Math.floor((Date.parse(iso) - EXAM_BACKUP_EPOCH) / 3_600_000);
 
 const state = (id: string, patch: Partial<QuestionState> = {}): QuestionState => ({
   questionId: `hq_${id}`,
@@ -27,22 +38,43 @@ describe('苦練紀錄的備份', () => {
     expect(backup).toEqual({
       v: EXAM_BACKUP_VERSION,
       q: [
-        ['aaaaaaa1', 1, 2, 1, 1, 1, Date.parse('2026-11-05T01:00:07.000Z') / 1000, 'B'],
-        ['bbbbbbb2', 1, 2, 1, 1, 1, Date.parse('2026-11-05T01:00:00.000Z') / 1000, ''],
+        ['aaaaaaa1', 1, 2, 1, 1, 1, hoursOf('2026-11-05T01:00:07.900Z'), 'B'],
+        ['bbbbbbb2', 1, 2, 1, 1, 1, hoursOf('2026-11-05T01:00:00.000Z'), ''],
       ],
     });
     // 是純 JSON：序列化再解析不變
     expect(JSON.parse(JSON.stringify(backup))).toEqual(backup);
   });
 
-  it('還原：欄位補回來（錯幾次是練過減對的、時間到秒）；真的作答產生的紀錄也 round-trip', async () => {
+  it('還原：欄位補回來（錯幾次是練過減對的、時間到小時）；真的作答產生的紀錄也 round-trip', async () => {
     const db = memoryExamDb();
     let s = nextState(undefined, 'hq_aaaaaaa1', 3, true, '2026-11-05T02:00:00.400Z', 'C');
     s = nextState(s, 'hq_aaaaaaa1', 3, true, '2026-11-05T02:00:09.400Z', 'C');
     s = nextState(s, 'hq_aaaaaaa1', 3, false, '2026-11-05T02:00:20.400Z', 'A');
     await db.putState(s);
     const parsed = parseExamBackup(JSON.parse(JSON.stringify(await exportExamBackup(db))));
-    expect(parsed).toEqual([{ ...s, lastAt: '2026-11-05T02:00:20.000Z', lastWrongAt: '2026-11-05T02:00:20.000Z' }]);
+    expect(parsed).toEqual([{ ...s, lastAt: '2026-11-05T02:00:00.000Z', lastWrongAt: '2026-11-05T02:00:00.000Z' }]);
+  });
+
+  it('第 3 版：時間欄位是自起點起算的小時數；第 2 版（Unix 秒）的備份照樣讀得進來', () => {
+    const h = hoursOf('2026-11-20T05:00:00.000Z');
+    const v3 = parseExamBackup({
+      v: 3,
+      q: [
+        ['aaaaaaa1', 1, 3, 1, 1, 1, h, 'A', h - 24],
+        ['bbbbbbb2', 1, 2, 1, 0, 0, h, ''],
+      ],
+    })!;
+    expect(v3.map((x) => [x.lastAt, x.lastWrongAt])).toEqual([
+      ['2026-11-20T05:00:00.000Z', '2026-11-19T05:00:00.000Z'],
+      ['2026-11-20T05:00:00.000Z', '2026-11-20T05:00:00.000Z'],
+    ]);
+    // 同一列放在第 2 版底下會被當成 Unix 秒：時間不同，所以版本號一定要對
+    const asV2 = parseExamBackup({ v: 2, q: [['aaaaaaa1', 1, 3, 1, 1, 1, 1794000000, 'A', 1793000000]] })!;
+    expect(asV2[0]!.lastAt).toBe(new Date(1794000000 * 1000).toISOString());
+    // 第 3 版的時間欄不能是負數或小數
+    expect(parseExamBackup({ v: 3, q: [['aaaaaaa1', 1, 3, 1, 1, 1, -1, 'A']] })).toEqual([]);
+    expect(parseExamBackup({ v: 3, q: [['aaaaaaa1', 1, 3, 1, 1, 1, 1.5, 'A']] })).toEqual([]);
   });
 
   it('第 2 版：最近一次答錯的時間跟著走（答對之後才需要多寫一欄），第 1 版的備份照樣讀得進來', async () => {
@@ -56,9 +88,10 @@ describe('苦練紀錄的備份', () => {
     s = nextState(s, 'hq_aaaaaaa1', 1, true, '2026-11-13T03:05:00.000Z', 'B');
     await db.putState(s);
     const backup = (await exportExamBackup(db))!;
-    expect(backup.v).toBe(2);
-    expect(backup.q[0]).toEqual(['aaaaaaa1', 1, 3, 1, 1, 1, Date.parse('2026-11-13T03:05:00.000Z') / 1000, 'B', Date.parse('2026-11-13T03:00:00.000Z') / 1000]);
-    expect(parseExamBackup(JSON.parse(JSON.stringify(backup)))).toEqual([s]);
+    expect(backup.v).toBe(3);
+    expect(backup.q[0]).toEqual(['aaaaaaa1', 1, 3, 1, 1, 1, hoursOf('2026-11-13T03:05:00.000Z'), 'B', hoursOf('2026-11-13T03:00:00.000Z')]);
+    // 第 3 版的時間只到小時：03:05 讀回來是 03:00（同一小時，合併與「隔天」的判斷都不受影響）
+    expect(parseExamBackup(JSON.parse(JSON.stringify(backup)))).toEqual([{ ...s, lastAt: '2026-11-13T03:00:00.000Z' }]);
     // 沒答錯過的題還是 8 個元素
     await db.putState(nextState(undefined, 'hq_bbbbbbb2', 1, true, '2026-11-13T03:06:00.000Z', 'C'));
     expect((await exportExamBackup(db))!.q.map((row) => row.length)).toEqual([9, 8]);
@@ -83,12 +116,12 @@ describe('苦練紀錄的備份', () => {
       ],
     })!;
     expect(bad.map((x) => x.questionId)).toEqual(['hq_aaaaaaa5']);
-    expect(parseExamBackup({ v: 3, q: [] })).toBeNull();
+    expect(parseExamBackup({ v: 4, q: [] })).toBeNull();
   });
 
   it('驗證：不是這個格式回 null；壞掉的單列略過，其餘照收；同一題重複留後面那一列', () => {
     expect(parseExamBackup(null)).toBeNull();
-    expect(parseExamBackup({ v: 3, q: [] })).toBeNull();
+    expect(parseExamBackup({ v: 4, q: [] })).toBeNull();
     expect(parseExamBackup({ v: 1, questionState: [] })).toBeNull();
     const good = ['aaaaaaa1', 1, 3, 2, 0, 0, 1794000000, 'A'];
     const rows = [

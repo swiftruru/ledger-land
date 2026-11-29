@@ -105,7 +105,7 @@ test.describe('會計公式', () => {
     const q = f.questions.formula[0]!;
     await page.getByTestId('formula-questions-formula').getByTestId('formula-question').first().click();
     await waitForApp(page);
-    await expect(page).toHaveURL(new RegExp(`/exam/browse/\\?formula=${f.id}&q=${q.id}$`));
+    await expect(page).toHaveURL(new RegExp(`/exam/midterm/browse/\\?formula=${f.id}&q=${q.id}$`));
     await expect(page.getByTestId('exam-reader-pos')).toHaveText(/^相關題第 [0-9]+／[0-9]+ 題$/);
     await expect(page.getByTestId('exam-reader')).toContainText(q.topic);
     // 回到條目頁再按返回：帶回原本的搜尋
@@ -132,7 +132,7 @@ test.describe('會計公式', () => {
     await expect(page.getByTestId('formula-practise')).toHaveText(`練習相關題目（${total} 題）`);
     await page.getByTestId('formula-practise').click();
     await waitForApp(page);
-    await expect(page).toHaveURL(new RegExp(`/exam/formula:${f.id}/$`));
+    await expect(page).toHaveURL(new RegExp(`/exam/midterm/formula:${f.id}/$`));
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(`公式：${f.label}`);
     await expect(page.getByRole('link', { name: '回到公式' })).toHaveAttribute('href', `/formulas/${f.id}/`);
     const card = page.locator('.ll-exam-question');
@@ -145,17 +145,17 @@ test.describe('會計公式', () => {
     await expect(pills.locator(`a[href$="/formulas/${f.id}/"]`)).toHaveText(f.label);
     // 閱讀頁：解析下面也有膠囊
     const q = f.questions.formula[0]!;
-    await page.goto(`/exam/browse/?deck=${q.deck}&q=${q.id}`);
+    await page.goto(`/exam/midterm/browse/?deck=${q.deck}&q=${q.id}`);
     await waitForApp(page);
     await expect(page.getByTestId('exam-reader').getByTestId('formula-pills').locator(`a[href$="/formulas/${f.id}/"]`)).toBeVisible();
     // 模擬考作答中沒有膠囊
-    await page.goto('/exam/mock/');
+    await page.goto('/exam/midterm/mock/');
     await waitForApp(page);
     await page.getByTestId('exam-mock-start').click();
     await expect(page.locator('.ll-exam-question')).toBeVisible();
     await expect(page.getByTestId('formula-pills')).toHaveCount(0);
     // 沒有題的公式題組不會炸：不存在的公式是「沒有這一組題目」
-    await page.goto('/exam/formula:fm_zzzzzzzz/');
+    await page.goto('/exam/midterm/formula:fm_zzzzzzzz/');
     await waitForApp(page);
     await expect(page.getByText('沒有這一組題目')).toBeVisible();
   });
@@ -174,7 +174,7 @@ test.describe('會計公式', () => {
     await page.goto('/me/');
     await waitForApp(page);
     await expect(page.getByTestId('me-formulas-row')).toHaveAttribute('href', '/formulas/');
-    await page.goto('/exam/');
+    await page.goto('/exam/midterm/');
     await waitForApp(page);
     await expect(page.getByTestId('exam-more-formulas')).toHaveAttribute('href', '/formulas/');
     await page.goto('/en/formulas/');
@@ -197,7 +197,7 @@ test.describe('會計公式', () => {
     const f = details.find((d) => d.questions.formula.length + d.questions.numeric.length + d.questions.concept.length >= 3)!;
     const entry = idx.find((x) => x.id === f.id)!;
     const n = entry.questionIds.length;
-    await page.goto(`/exam/browse/?formula=${f.id}`);
+    await page.goto(`/exam/midterm/browse/?formula=${f.id}`);
     await waitForApp(page);
     const only = page.getByTestId('exam-browse-only');
     await expect(only).toContainText(`只看：${f.label} 的相關題（${n} 題）`);
@@ -221,7 +221,7 @@ test.describe('會計公式', () => {
     await expect(sheet.getByRole('heading', { level: 2 })).toHaveText(f.label);
     await expect(sheet.getByTestId('formula-line')).toContainText(f.formula);
     await expect(sheet.getByTestId('formula-sheet-full')).toHaveAttribute('href', `/formulas/${f.id}/`);
-    await expect(page).toHaveURL(new RegExp(`/exam/browse/`));
+    await expect(page).toHaveURL(new RegExp(`/exam/midterm/browse/`));
     await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
     await expect(pill).toBeFocused();
@@ -235,6 +235,6 @@ test.describe('會計公式', () => {
     // 條目頁的「在背題瀏覽讀」連到帶 ?formula= 的清單
     await page.goto(`/formulas/${f.id}/`);
     await waitForApp(page);
-    await expect(page.getByTestId('formula-browse')).toHaveAttribute('href', `/exam/browse/?formula=${f.id}`);
+    await expect(page.getByTestId('formula-browse')).toHaveAttribute('href', `/exam/midterm/browse/?formula=${f.id}`);
   });
 });

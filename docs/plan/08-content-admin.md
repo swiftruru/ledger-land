@@ -855,7 +855,7 @@ ID 分成兩類，共同規則是：**建立後不變、永不重用、由工具
 | `ref.ratio` | `ratioRef` 的指標與版本存在於指標登錄檔 | 錯誤 | 全部 |
 | `ref.ratioExists`、`ref.formulaRatioUnique`、`ref.ratioVersionExists` | 公式的 `ratioRef` 是登錄檔的指標、一個指標只能有一條公式、`versions[].version` 是該指標有的版本（`relation` 不得列 versions）（2026-11-07，`tools/lib/content-rules.mjs` 的 `runFormulaChecks`） | 錯誤 | 公式 |
 | `ref.formulaCoverage` | 指標登錄檔有、公式沒有的指標 | 警告 | 公式 |
-| `handout.formulaLinks` | 講義對照檔：公式存在且只出現一次、講義存在、題目的投影片在 `ids.json` 與 `midterm.json` 都有而且是收錄的題、同一題不在兩種關係裡（`validateFormulaLinks`） | 錯誤 | 講義對照檔 |
+| `handout.formulaLinks` | 講義對照檔：公式存在且只出現一次、講義存在、題目的投影片在同一個題庫的 `ids.json` 與 `questions.json` 都有而且是收錄的題、同一題不在兩種關係裡（`validateFormulaLinks`） | 錯誤 | 講義對照檔 |
 | `ref.account` | 範本與 scenario 的科目存在，而且是可入帳的科目（模板的標題列不可入帳） | 錯誤 | 全部 |
 | `ref.template` | scenario 與故事事件引用的範本存在 | 錯誤 | 全部 |
 | `ref.layoutLine` | `pick_line` 的 `correctLines`、`five_step_fill` 的 `openCells` 與 scenario 的 targets 存在於指定版面 | 錯誤 | 全部 |
@@ -1499,7 +1499,7 @@ Google Sheets 的「發布到網路」CSV 同樣不採用：發布到整個網�
 2. **老師要自己操作時：只產出檔案的瀏覽器匯入頁**。放在後台的獨立 origin，與 CLI 共用同一套解析、驗證與差異摘要程式；老師下載轉好的 JSON 交給我，我再以 CLI 寫入。
 3. **M7 起：後台內建的匯入**。後台上線後，同一套範本、錯誤報告與差異摘要接到後台，匯入結果寫成 D1 的草稿，由 `publisher` 發布；這時只產出檔案的匯入頁就不再必要。後台內建匯入是否和後台第一版一起上線，在 M7 開工前依老師的實際使用情形排入。
 4. **未採用：PR 上的 GitHub Action**。協作者要有 GitHub 帳號與 Write 權限，而且匯入檔會永久留在公開 repo 的歷史（D3 已決定 repo 公開）。
-5. **2026-11-08 補記（[14](14-open-questions.md) 第 5.2 節）**：第 2 點的「只產出檔案的瀏覽器匯入頁」不做了，也不做任何老師自助上傳就上線的入口。匯入只是把題搬進來，題庫好用是靠搬進來之後的整理（去重與衝突、公式對照、主題、分段、請教老師的說明），老師自助上傳會跳過這一層。M7 的後台匯入只給管理者用，結果一律先成草稿、經整理再發布；老師日後用 iClass 的 CSV 給題，走講義題庫的 `pnpm handout:import`（講義題庫一節的「匯入工具」）。M7 另加題庫分區與開關（[10](10-milestones.md) 第 14 節範圍第 7 點）。
+5. **2026-11-08 補記（[14](14-open-questions.md) 第 5.2 節）**：第 2 點的「只產出檔案的瀏覽器匯入頁」不做了，也不做任何老師自助上傳就上線的入口。匯入只是把題搬進來，題庫好用是靠搬進來之後的整理（去重與衝突、公式對照、主題、分段、請教老師的說明），老師自助上傳會跳過這一層。M7 的後台匯入只給管理者用，結果一律先成草稿、經整理再發布；老師日後用 iClass 的 CSV 給題，走講義題庫的 `pnpm handout:import`（講義題庫一節的「匯入工具」）。M7 另加題庫分區與開關（[10](10-milestones.md) 第 14 節範圍第 7 點）。2026-11-29 補記：題庫分區因為期末考題庫出現而提前做了（PR 149 資料層、PR 150 網頁層；「講義題庫」一節、14 第 5.2 節 2026-11-29 的幾列），M7 剩題庫與講義的開關，以及「匯入、整理、發布」的審核流程。
 
 ---
 
@@ -1698,39 +1698,42 @@ Google Sheets 的「發布到網路」CSV 同樣不採用：發布到整個網�
 
 ## 講義題庫（老師授權的非原創區）
 
-本節是第 1 節原創政策的第二個例外（第一個是故事情境與金額，D2）。2026-11-04 老師同意把期中考三份講義的練習題原文放到網站的「期中考苦練」區（[14 待確認](14-open-questions.md) 的 T34 補記與第 5.2 節；里程碑是 [10 里程碑](10-milestones.md) 的 M4c）。做法是維護者的決定，不開新的 D 編號。這一區和原創內容分開放、分開檢查、分開快取、分開記錄，原創規則對其他內容一個字都不變。
+本節是第 1 節原創政策的第二個例外（第一個是故事情境與金額，D2）。2026-11-04 老師同意把期中考三份講義的練習題原文放到網站的「期中考苦練」區（[14 待確認](14-open-questions.md) 的 T34 補記與第 5.2 節；里程碑是 [10 里程碑](10-milestones.md) 的 M4c）。做法是維護者的決定，不開新的 D 編號。2026-11-28 老師再同意期末考 18 份講義的練習題比照期中考收錄（T34 補記），所以 2026-11-29 起這一區多一個「題庫」層：`content/handout/banks.json` 列出題庫，每個題庫一個資料夾，網站的 `/exam/` 變成題庫選擇頁、各題庫的頁面在 `/exam/<題庫>/` 底下（[02 網站架構](02-site-architecture.md) 第 1.1 節；PR 149 是資料層、PR 150 是網頁層，決定記在 14 第 5.2 節 2026-11-29 的幾列）。這一區和原創內容分開放、分開檢查、分開快取、分開記錄，原創規則對其他內容一個字都不變。
 
 ### 來源與授權
 
-- **來源**：`references/handouts/` 的三份 pptx（財務報表 0-1 會計流程、0-2 企業績效指標、0-3 六大財務分析指標），共 328 題三選一。pptx 永遠只在 `references/`，不 commit、不散布；repo 裡只有抽出來的題目 JSON。
+- **來源**：期中考題庫（`midterm`）是 `references/handouts/` 的三份 pptx（財務報表 0-1 會計流程、0-2 企業績效指標、0-3 六大財務分析指標），共 328 題三選一。期末考題庫（`final`，2026-11-28 老師同意）是期末考範圍的 18 份講義 pptx，投影片格式和期中一樣，分幾批（每批六份）抽題；老師交代的選題規則是排除有爭議的題與財務指標的題，只收解讀類型的題，所以期末題庫在 `decks.json` 設 `defaultReason: "ratio"`，每份講義用 `keep` 列出要收的題（見「去重與排除」）。每一批由維護者逐題分類、使用者看過分類表才進題庫（使用者的決定，2026-11-29）。pptx 永遠只在 `references/`（期末的講義放本機的講義資料夾，用 `--src` 指過去），不 commit、不散布；repo 裡只有抽出來的題目 JSON。
 - **授權**：題幹、選項、解答、解析逐字照講義，是老師的著作，不在內容的 CC BY-SA 4.0 內；畫面、README 與關於頁標示「經陳彥宏老師授權使用」，別人重用前要另外取得老師同意（[11 風險](11-risks-license.md) 第 4.1、4.5 節）。
 - **不改字**：不套第 1.3 節的改寫標準、第 5.7 節的文字風格與 `check:tw`（講義用到站規不用的字時照原文）；不加站規的佔位符，金額與百分比就是講義上的字。第 1.4 節「內容資料不記錄教材出處或頁碼」的規則也不適用：`slide` 就是給老師審核頁對照講義用的。
 
 ### 抽題工具 `tools/handout-extract.mjs`
 
-- **只在本機跑**：`pnpm handout:extract`（即 `node tools/handout-extract.mjs [--src <資料夾>] [--dry-run]`），預設讀 `references/handouts/`，可用 `--src` 指到別的資料夾。讀 pptx（OOXML 就是 zip，`tools/lib/zip-read.mjs` 只讀不寫；投影片 XML 的解析在 `tools/lib/handout-pptx.mjs`），依 `decks.json` 各段的投影片範圍找出每一張練習題，解析題幹、選項、答案與解析，寫成 `midterm.json`；第一次抽到的投影片配一個新 ID 並寫回 `ids.json`。
-- **工具是唯一的寫入者**：不手改 `midterm.json` 與 `ids.json`；講義改版、老師回饋或排除規則改變時改 `decks.json` 再重抽，所以 diff 就是講義的差異。2026-11-08 起寫入者有兩個工具：`handout:extract` 只重建 pptx 講義的題，`handout:import`（下一小節）只重建 CSV 講義的題，彼此保留對方的題；配 ID、算 rev 與合併的程式共用 `tools/lib/handout-bank.mjs`。
+- **只在本機跑**：`pnpm handout:extract`（即 `node tools/handout-extract.mjs [--bank <題庫>] [--src <資料夾>] [--dry-run] [--sheet]`），預設讀 `references/handouts/`，可用 `--src` 指到別的資料夾；`--bank` 選題庫（2026-11-29 起，預設 `midterm`），只重抽那一個題庫的資料夾。讀 pptx（OOXML 就是 zip，`tools/lib/zip-read.mjs` 只讀不寫；投影片 XML 的解析在 `tools/lib/handout-pptx.mjs`），依 `<題庫>/decks.json` 各段的投影片範圍找出每一張練習題，解析題幹、選項、答案與解析，寫成 `<題庫>/questions.json`；第一次抽到的投影片配一個新 ID 並寫回 `<題庫>/ids.json`，配 ID 時避開全部題庫已用的 ID（`hq_` ID 全站唯一）。報告寫到 `.local-reports/handout/<題庫>/report.md`；加 `--sheet` 另外輸出分類表 `.local-reports/handout/<題庫>/classify.md`（每題一列：講義 `code`、投影片、`topic`、問題第一行、目前的狀態、`note`），給人決定 `keep` 與排除原因用，`--dry-run` 時也寫。
+- **工具是唯一的寫入者**：不手改 `questions.json` 與 `ids.json`；講義改版、老師回饋或排除規則改變時改 `decks.json` 再重抽，所以 diff 就是講義的差異。2026-11-08 起寫入者有兩個工具：`handout:extract` 只重建 pptx 講義的題，`handout:import`（下一小節）只重建 CSV 講義的題，彼此保留對方的題；配 ID、算 rev 與合併的程式共用 `tools/lib/handout-bank.mjs`。
 
 ### 匯入工具 `tools/handout-import.mjs`（CSV 講義，2026-11-08）
 
-老師在國北護 iClass（FormosaSoft 的 ee-class 3.0）出題時用的是平台「線上測驗匯入」的第 4 版 CSV 範本。2026-11-08 我決定：老師日後用這個格式給的題直接進講義題庫（不進原創題庫），所以匯入工具以這個格式為底，不另外設計欄位；老師自助上傳頁不做，M7 的後台匯入只給管理者用、先成草稿再整理發布，並加題庫分區與開關（第 10.8 節第 5 點、[10](10-milestones.md) 第 14 節）。
+老師在國北護 iClass（FormosaSoft 的 ee-class 3.0）出題時用的是平台「線上測驗匯入」的第 4 版 CSV 範本。2026-11-08 我決定：老師日後用這個格式給的題直接進講義題庫（不進原創題庫），所以匯入工具以這個格式為底，不另外設計欄位；老師自助上傳頁不做，M7 的後台匯入只給管理者用、先成草稿再整理發布，並加題庫分區與開關（第 10.8 節第 5 點、[10](10-milestones.md) 第 14 節）；其中題庫分區因為期末考題庫出現，2026-11-29 提前做了（下一小節的 `banks.json`），M7 剩開關與審核流程。
 
 - **格式**（依平台內建的官方範例檔與廠商手冊查證，2026-11-08）：UTF-8 加 BOM、逗號分隔、CRLF，儲存格內可以換行（整格用雙引號包住）。第 1 列 `version: 4`，第 2 列標題（`題組`、`類別`、`題型`、`題目`、`答案`、`解說`、`難易度`、`選項1` 到 `選項20`，標題格裡還有換行與說明文字，工具只認開頭的欄名），第 3 列起資料。`題型` 1 是非（`答案` 1 是、2 否，選項全空）、2 單選（`答案` 是正確選項的編號）、3 複選（`答案` 寫 `"1,2"`）、4 填充（答案寫在題目的 `[*…*]` 裡，`選項1`、`選項2` 變成大小寫與順序的設定）、5 問答、6 說明、7 題組。「我的題庫」版的範本只有前兩欄的說明文字不同，也收。
 - **收哪些**：是非（轉成「是」「否」兩個選項，A、B）與單選（選項 2 到 5 個，要從選項 1 起連續填）。複選（全選才對，苦練區多個答案的意思是「任一正確」）、填充、問答、說明、題組一律略過並列在報告。`解說` 必填（苦練區每一題都有解析）；`題目` 有「情境：…」換行「問題：…」時拆成情境與題幹，沒有就整段是題幹、情境空白；`難易度`、`題組` 不存。
 - **講義與段**：一個 CSV 等於一份講義，在 `decks.json` 手寫 `{ "id": "d4", "order", "code", "title", "file": "….csv", "source": "csv", "sections": [{ "id": "d4s1", "title": "…" }] }`，段沒有投影片範圍；題目依 `類別` 欄的值對上段的 `title`，講義只有一段時 `類別` 可以留空。CSV 和 pptx 一樣只在本機（`--src` 指到的資料夾），不 commit。
 - **ID**：CSV 沒有 ID 欄，鍵是情境與題幹 NFKC 後去空白的 sha256 前 12 碼，寫成 `ids.json` 的 `d4:k<12 碼>`，題目本身帶 `key`。題目文字改了就是新題（舊題消失，學生對舊題的紀錄留著但不再出現）；只改選項或解析是文字改版（`rev` 加一）、只改答案是答案改版（`answerRev` 也加一），和 pptx 講義同一套規則。`slide` 存 CSV 的列號（Excel 看到的列，第 3 列是第一筆），每次匯入重算，只給人對照用；`exclusions` 與 `formula-links.json` 不能指到 CSV 講義（列號會變），題目有問題請老師直接改 CSV。同一份 CSV 裡題目文字相同的兩列：完全相同就略過後面那一列（警告），選項、答案或解說不同是錯誤。
-- **指令**：`pnpm handout:import [--src <資料夾>] [--dry-run] [--no-check]`。錯誤報告和 M6 匯入同一種形狀（檔案、列、欄、訊息、建議修正，第 10.3 節），終端機印表格並存 `.local-reports/handout/import-report.json`；差異摘要每份講義列新增、修改（文字）、修改（答案）、移除、無變動與略過的列。任何一列有錯就整個不寫；寫完自動跑 `content:check`。
+- **指令**：`pnpm handout:import [--bank <題庫>] [--src <資料夾>] [--dry-run] [--no-check]`（`--bank` 選題庫，預設 `midterm`）。錯誤報告和 M6 匯入同一種形狀（檔案、列、欄、訊息、建議修正，第 10.3 節），終端機印表格並存 `.local-reports/handout/<題庫>/import-report.json`；差異摘要每份講義列新增、修改（文字）、修改（答案）、移除、無變動與略過的列。任何一列有錯就整個不寫；寫完自動跑 `content:check`。
 
 ### 資料檔 `content/handout/`
 
-三個檔的形狀與交叉檢查定義在 `packages/content-schema`（`handout.ts`，前綴 `hq_` 登錄在 `ids.ts`），對應的 JSON Schema 由 `schemas:build` 產生：`schemas/handout.schema.json`（`midterm.json`）與 `schemas/handout-decks.schema.json`（`decks.json`）。
+2026-11-29 起有題庫層（PR 149）：`banks.json` 列出題庫 ID 與順序，每個題庫一個資料夾 `content/handout/<題庫>/`，裡面是 `decks.json`、`ids.json`、`questions.json` 與選用的 `formula-links.json`。期中的四個檔用 `git mv` 搬進 `midterm/`，`midterm.json` 改名 `questions.json`，內容一個位元組都沒變（建置出來的四個講義檔與審核檔 hash 不變，manifest 只有檔名前綴不同）。題庫 ID 的規則 `^[a-z][a-z0-9]*$`，而且不能是 `/exam/` 底下同一個位置已經在用的字：`all`、`wrong`、`unsure`、`teacher`、`mock`、`list`、`browse`、`history`，以及 `d1`、`d1s2` 這種講義或段的 ID 形狀（`isReservedBankId`）。各題庫的講義 ID 各自從 `d1` 起算；題目 ID `hq_` 全站唯一，`validateHandoutBanks` 檢查跨題庫不重複，沒列在 `banks.json` 的資料夾會被 `content:check` 擋下。
+
+形狀與交叉檢查定義在 `packages/content-schema`（`handout.ts`，前綴 `hq_` 登錄在 `ids.ts`），對應的 JSON Schema 由 `schemas:build` 產生：`schemas/handout-banks.schema.json`（`banks.json`）、`schemas/handout.schema.json`（`questions.json`）、`schemas/handout-decks.schema.json`（`decks.json`）與 `schemas/handout-formula-links.schema.json`（`formula-links.json`）。
 
 | 檔 | 放什麼 | 誰改 |
 | --- | --- | --- |
-| `decks.json` | 講義清單：`id`（`d1`、`d2`、`d3`…）、`order`、`code`（`0-1` 等）、`title`、`file`（pptx 或 csv 檔名，只用來在本機找檔）、`source`（省略是 `pptx`；`csv` 是老師的 CSV，2026-11-08）、`sections`（各段的 `id`、`title`；pptx 講義另有投影片範圍 `slides: [起, 迄]`，1 起算、依播放順序；CSV 講義沒有範圍，題目依「類別」欄對上 `title`）；`exclusions` 是人工排除與請老師確認的題（`deck`、`slide`、`reason`、`note`，見下面的規則；只能指到 pptx 講義） | 我手改 |
-| `ids.json` | 題目 ID 的對照表：pptx 講義的鍵是 `<deck>:<slide>`（例如 `d1:16`），CSV 講義的鍵是 `<deck>:k<題目文字雜湊 12 碼>`（例如 `d4:k3f9a1c2b7d4e`）；值是 `hq_` 加 8 碼 Crockford Base32 小寫的 ID（第 4.1 節的規則）。ID 一旦指定永不改變：pptx 的投影片換順序、改字、換段都不換 ID，學生的紀錄才對得上；CSV 的題只有題目文字改了才算新題 | 工具 |
-| `midterm.json` | `{ "id": "midterm", "rev", "title", "questions": [] }`，每一題的欄位見下表 | 工具 |
-| `formula-links.json`（2026-11-07） | 會計公式的講義對照：`links[]` 每一條 `{ formula: fm_id, sources: [{ deck, slides: [投影片號] }], questions: { formula: [{ deck, slide }], numeric: […], concept: […] } }`。`sources` 是這條公式在講義裡說明的投影片（公式頁的「講義出處」）；`questions` 是相關的講義題，分三種關係：`formula` 考這條公式的組成或關係、`numeric` 情境裡有數字可以拿公式驗算、`concept` 只考相關概念。用投影片號寫，建置時經 `ids.json` 換成 `hq_` ID；指到不收錄的題是錯誤，不悄悄略過。這是講義題庫這一側的檔案，所以可以有投影片號；原創的 `content/formulas/` 不行（第 1.4 節）。對應的 JSON Schema 是 `schemas/handout-formula-links.schema.json` | 我手改 |
+| `banks.json` | `{ "$comment", "banks": ["midterm", "final"] }`：題庫 ID 的清單，有順序、不重複；順序就是題庫選擇頁、問老師頁與徽章頁列題庫的順序 | 我手改；新題庫先加這裡再建資料夾 |
+| `<題庫>/decks.json` | 講義清單：`id`（`d1`、`d2`、`d3`…，各題庫自己起算）、`order`、`code`（`0-1` 等）、`title`、`file`（pptx 或 csv 檔名，只用來在本機找檔）、`source`（省略是 `pptx`；`csv` 是老師的 CSV，2026-11-08）、`sections`（各段的 `id`、`title`；pptx 講義另有投影片範圍 `slides: [起, 迄]`，1 起算、依播放順序；CSV 講義沒有範圍，題目依「類別」欄對上 `title`）；`exclusions` 是人工排除與請老師確認的題（`deck`、`slide`、`reason`、`note`，見下面的規則；只能指到 pptx 講義）；選用的 `defaultReason`（整份題庫的預設原因，只能是不收的原因）與每份 pptx 講義選用的 `keep`（保留清單，投影片號；2026-11-29 加，見「去重與排除」）；選用的 `groups`（講義的分類：`id` 寫成 `g1`、`title`、`decks` 列這一類的講義 ID；每份講義恰好屬於一類，類內依列出的順序。期末題庫依交易性質分六類：籌資與還款、設立與購置資產、進貨與銷貨、收付帳款、費用支出、期末盤點與折舊與稅。manifest 的題庫項多 `groups`（各類的 `deckIds` 與收錄題數），苦練首頁一類一張卡、`/exam/<題庫>/g1/` 整類一起練；期中題庫不設，首頁仍一份講義一張卡；2026-11-29 加）；選用的 `roles`（利害關係人的角色：`id` 寫成 `r1`、`title`、`keywords`；每一題的角色由 `roleOfQuestion` 依關鍵字判定，先看情境開頭 30 字、再看 `topic`，同一段文字裡最早出現的關鍵字算，不寫進 `questions.json`；`content:check` 會列出判不出角色的收錄題。期末題庫五個角色：股東與投資人、銀行與債權人、管理階層與財務主管、稅務機關、供應商與會計師與分析師。manifest 的題庫項多 `roles[{ id, title, questionIds }]`，講義檔的每一題多 `role`，首頁「依角色練」一角色一列、`/exam/<題庫>/r1/` 整個角色一起練；2026-11-29 加） | 我手改 |
+| `<題庫>/ids.json` | 題目 ID 的對照表：pptx 講義的鍵是 `<deck>:<slide>`（例如 `d1:16`），CSV 講義的鍵是 `<deck>:k<題目文字雜湊 12 碼>`（例如 `d4:k3f9a1c2b7d4e`）；值是 `hq_` 加 8 碼 Crockford Base32 小寫的 ID（第 4.1 節的規則）。ID 一旦指定永不改變：pptx 的投影片換順序、改字、換段都不換 ID，學生的紀錄才對得上；CSV 的題只有題目文字改了才算新題；跨題庫也不重複 | 工具 |
+| `<題庫>/questions.json` | `{ "id": "<題庫>", "rev", "title", "questions": [] }`（`id` 等於題庫 ID；2026-11-29 之前叫 `midterm.json`），每一題的欄位見下表；題庫有變動時 `rev` 加 1 | 工具 |
+| `<題庫>/formula-links.json`（2026-11-07，選用） | 會計公式的講義對照：`links[]` 每一條 `{ formula: fm_id, sources: [{ deck, slides: [投影片號] }], questions: { formula: [{ deck, slide }], numeric: […], concept: […] } }`。`sources` 是這條公式在講義裡說明的投影片（公式頁的「講義出處」）；`questions` 是相關的講義題，分三種關係：`formula` 考這條公式的組成或關係、`numeric` 情境裡有數字可以拿公式驗算、`concept` 只考相關概念。用投影片號寫，建置時經 `ids.json` 換成 `hq_` ID；指到不收錄的題是錯誤，不悄悄略過。這是講義題庫這一側的檔案，所以可以有投影片號；原創的 `content/formulas/` 不行（第 1.4 節）。對應的 JSON Schema 是 `schemas/handout-formula-links.schema.json`。好幾個題庫時公式頁只用有這個檔的那一個題庫（目前只有期中） | 我手改 |
 
 每一題的欄位：
 
@@ -1747,10 +1750,10 @@ Google Sheets 的「發布到網路」CSV 同樣不採用：發布到整個網�
 | `answer` | 正解字母的陣列；三選一通常只有一個，講義標兩個答案的題有兩個（當成任一正確） |
 | `explanation` | 老師的解析原文 |
 | `status` | `included` 或 `excluded` |
-| `exclusion` | 選填 `{ reason, note, related }`，由 `decks.json` 的 `exclusions` 與去重結果寫入；`status` 為 `excluded` 時一定有，`reason` 為 `check` 時 `status` 仍是 `included` |
+| `exclusion` | 選填 `{ reason, note, related }`，由 `decks.json` 的 `exclusions`、`defaultReason` 與去重結果寫入；`status` 為 `excluded` 時一定有，`reason` 為 `check` 時 `status` 仍是 `included`（收不收由 `HANDOUT_EXCLUSION_RULES` 決定，見下面） |
 
 ```jsonc
-// midterm.json 的一題（示意：原文以括號代替；真實檔案逐字照講義）
+// midterm/questions.json 的一題（示意：原文以括號代替；真實檔案逐字照講義）
 {
   "id": "hq_pxb09xhf",
   "rev": 1,
@@ -1783,28 +1786,52 @@ Google Sheets 的「發布到網路」CSV 同樣不採用：發布到整個網�
 
 ### 去重與排除
 
-- **去重**：同一題在兩份講義都出現時只留一題；另一題在 `decks.json` 的 `exclusions` 列出，`related` 指向留下的那一題。
-- **三種 `reason`**：
-  - `conflicting_answer`：兩份講義同一個問法答案不同。不收，審核頁列出兩邊的答案，`related` 指向另一份講義的對應題。
-  - `explanation_issue`：解析有錯字，或和講義自己的公式不合。不收，`note` 寫出哪裡不合。
-  - `check`：答案有爭議，但不是錯字或公式問題。照收（`status` 仍是 `included`），審核頁列「請老師確認」。
-- `note` 是審核頁顯示給老師的文字，用我的口吻寫清楚哪裡有疑問、我先怎麼處理；`related` 是相關題的 ID。老師回饋後只改 `decks.json` 再重抽，不手改題目。
+- **去重**（工具自動做）：同一個題庫裡題幹與選項相同、答案也相同的題，抽題時直接略過後面那一題，只寫在報告裡，不列進 `exclusions`（2026-11-29 更正：之前這一節寫成列進 `exclusions`，程式一直都是略過）。題幹與選項相同但答案不同的題，兩題都標 `conflicting_answer`、`related` 互相指向對方，審核頁列出兩邊的答案；這是自動偵測，不必寫在 `decks.json`。
+- **六種 `reason`**（2026-11-29 起；原本三種）：收不收、問老師頁列不列、`note` 要不要寫，都由 `packages/content-schema` 的 `HANDOUT_EXCLUSION_RULES` 這張表決定，`validateHandout` 依表檢查，網頁與建置都讀同一張表。
+
+| `reason` | 意思 | 收錄 | 問老師頁列 | `note` |
+| --- | --- | --- | --- | --- |
+| `conflicting_answer` | 兩份講義同一個問法答案不同（自動偵測） | 否 | 是 | 必填 |
+| `explanation_issue` | 解析有錯字，或和講義自己的公式不合 | 否 | 是 | 必填 |
+| `check` | 照收，但想請教老師（`status` 仍是 `included`） | 是 | 是 | 必填 |
+| `disputed` | 答案有爭議（老師交代的「有爭議的題」） | 否 | 是 | 必填 |
+| `ratio` | 財務指標類（老師交代先不收） | 否 | 是（預設收合） | 可省略 |
+| `other_type` | 不是解讀類型的題 | 否 | 是 | 可省略 |
+
+- **`defaultReason` 與 `keep`**（2026-11-29，期末題庫用）：一份講義裡大多數題都不收、只挑幾題時，在 `decks.json` 設整份題庫的 `defaultReason`（只能是不收的原因；期末設 `ratio`），再在每份 pptx 講義的 `keep` 列出要收的題目投影片。抽題時，不在 `keep`、也沒有個別排除的題一律套 `defaultReason`，不需要 `note`；`questions.json` 裡這樣的題，原因只能是 `defaultReason` 或自動偵測的 `conflicting_answer`；`keep` 裡的題若同時在 `exclusions`，原因只能是 `check`；`keep` 不能指到 CSV 講義，也不能有重複或不是題目的投影片。期中題庫不設這兩個欄位，行為和之前完全一樣。
+- `note` 是審核頁顯示給老師的文字（「我的想法」），用我的口吻寫我讀到什麼、哪裡沒有把握、想請教什麼，用請教的語氣；收不收由 `reason` 決定，`note` 裡不寫「我先不收」「題目照收」。沒有 `note` 的題，審核頁不畫「我的想法」。`related` 是相關題的 ID。老師回饋後只改 `decks.json` 再重抽，不手改題目。
 
 ```jsonc
 // decks.json 的 exclusions 一筆（note 的內容是示意）
-{ "deck": "d1", "slide": 71, "reason": "explanation_issue", "note": "（寫給老師看的說明：哪一句和公式不合、我先不收）" }
+{ "deck": "d1", "slide": 71, "reason": "explanation_issue", "note": "（寫給老師看的說明：哪一句和公式不合、想請教老師）" }
+```
+
+```jsonc
+// 期末題庫 final/decks.json 的形狀（示意；投影片號不是真的）：預設原因 ratio，每份講義只收 keep 裡的題
+{
+  "defaultReason": "ratio",
+  "decks": [
+    { "id": "d1", "order": 1, "code": "1-1", "title": "（講義標題）", "file": "（檔名）.pptx",
+      "sections": [{ "id": "d1s1", "title": "（段落標題）", "slides": [3, 40] }],
+      "keep": [5, 9, 17] }
+  ],
+  "exclusions": [
+    { "deck": "d1", "slide": 9, "reason": "check", "note": "（想請教老師的地方）" },
+    { "deck": "d1", "slide": 22, "reason": "disputed", "note": "（哪裡有爭議）" }
+  ]
+}
 ```
 
 ### 建置輸出
 
-- `pnpm content:build` 讀 `content/handout/`（`tools/lib/handout-files.mjs`，和 `loadContentFiles` 分開；資料夾不存在時略過，還沒抽題的 repo 也能建置），驗過形狀後寫成帶 hash 的檔：每份講義一檔 `content/zh-TW/handout_d1.<hash>.json`、`handout_d2`、`handout_d3`…（各講義 `included` 的題，去掉 `status` 與 `exclusion`；CSV 講義也是一份一檔）與 `handout_review.<hash>.json`（`excluded` 的題與 `check` 的題，連同 `exclusion`，給老師審核頁）。只有 zh-TW 一個語系，英文站讀同一批檔。Service Worker 的 `ll-handout` 快取 `maxEntries` 是 16（兩版乘全部講義檔加審核檔都放得下）。
-- `content-manifest.json` 加 `handouts` 小索引：講義、各段與題目 ID 清單、題數與檔案路徑，加審核檔的題數與路徑；苦練首頁只靠它畫進度，不必載題庫。manifest 本身在 precache 裡，題庫檔不在（`apps/web/vite.config.ts` 的 `globIgnores`），由 Service Worker 的執行期路由快取（[06 PWA](06-pwa-responsive.md) 第 3.1、3.2 節）。
+- `pnpm content:build` 讀 `content/handout/`（`tools/lib/handout-files.mjs`，和 `loadContentFiles` 分開；資料夾不存在時略過，還沒抽題的 repo 也能建置），驗過形狀後寫成帶 hash 的檔：每個題庫每份講義一檔 `content/zh-TW/handout_<題庫>_<講義>.<hash>.json`（例如 `handout_midterm_d1`、`handout_midterm_d2`、`handout_final_d1`；各講義 `included` 的題，去掉 `status` 與 `exclusion`；CSV 講義也是一份一檔）與每個題庫一個審核檔 `handout_<題庫>_review.<hash>.json`（`review` 為真的原因的題，連同 `exclusion`，給老師審核頁）。2026-11-29 之前沒有題庫前綴（`handout_d1`、`handout_review`）；期中的檔改名後內容與 hash 都不變。只有 zh-TW 一個語系，英文站讀同一批檔。Service Worker 的 `ll-handout` 快取 `maxEntries` 是 48（2026-11-29 從 16 放大：兩版乘全部題庫的講義檔加審核檔，期中加期末共約 23 檔，都放得下）；預抓只抓打開的那一個題庫的講義檔（[06 PWA](06-pwa-responsive.md) 第 3.1 節）。
+- `content-manifest.json` 加 `handouts` 小索引：依 `banks.json` 的順序列全部題庫，每個題庫有講義、各段與題目 ID 清單、題數與檔案路徑，加審核檔的題數與路徑；題庫選擇頁與各題庫的首頁只靠它畫進度，不必載題庫。2026-11-29 之前學習端只讀 `handouts[0]`，現在依網址的 `<題庫>` 找對應的那一個。manifest 本身在 precache 裡，題庫檔不在（`apps/web/vite.config.ts` 的 `globIgnores`），由 Service Worker 的執行期路由快取（[06 PWA](06-pwa-responsive.md) 第 3.1、3.2 節）。
 
 ```jsonc
 // content-manifest.json 的 handouts（小索引；路徑與數字是示意）
 "handouts": [
   {
-    "id": "midterm",
+    "id": "midterm", // 題庫 ID，等於 banks.json 的一項與 content/handout/midterm/
     "title": "期中考講義題庫",
     "rev": 1,
     "questionCount": 290,
@@ -1816,18 +1843,19 @@ Google Sheets 的「發布到網路」CSV 同樣不採用：發布到整個網�
         "title": "從財務報表角度了解如何透過會計流程了解一家公司",
         "questionCount": 96,
         "sections": [{ "id": "d1s1", "title": "從報表看一家公司", "questionIds": ["hq_pxb09xhf", "hq_s0xrmynk"] }],
-        "file": "content/zh-TW/handout_d1.3f9a1c.json"
+        "file": "content/zh-TW/handout_midterm_d1.3f9a1c.json"
       }
     ],
-    "review": { "excluded": 20, "check": 18, "file": "content/zh-TW/handout_review.9b2e44.json" }
+    "review": { "excluded": 20, "check": 18, "file": "content/zh-TW/handout_midterm_review.9b2e44.json" }
   }
+  // 第二個題庫（final）接在後面，形狀相同
 ]
 ```
 
 ### 和原創管線的分工（檢查腳本的例外）
 
-- 不經過 `loadContentFiles`、`validateBundle`、`published.lock.json`、`content:coverage` 與第 1.5 節的原創性檢查；`content:check` 的 5.1 到 5.7 都不掃 `content/handout/`。形狀與交叉檢查（ID 對得上、段落範圍不重疊、`exclusions` 指到存在的投影片）由 `packages/content-schema` 的 `validateHandout` 在建置時做，錯誤格式和 `validateBundle` 相同（檔案、JSON 路徑、訊息）。
-- `check:tw` 不掃 `midterm.json` 與 `ids.json`（講義原文逐字保留）；`decks.json` 的 `note` 與這個資料夾的說明文字仍照站規。
+- 不經過 `loadContentFiles`、`validateBundle`、`published.lock.json`、`content:coverage` 與第 1.5 節的原創性檢查；`content:check` 的 5.1 到 5.7 都不掃 `content/handout/`。形狀與交叉檢查（ID 對得上、段落範圍不重疊、`exclusions` 指到存在的投影片、`defaultReason` 與 `keep` 的一致）由 `packages/content-schema` 的 `validateHandout` 對每個題庫做，`validateHandoutBanks` 再檢查 `banks.json` 與資料夾一致、`hq_` ID 跨題庫不重複，錯誤格式和 `validateBundle` 相同（檔案、JSON 路徑、訊息）。
+- `check:tw` 不掃 `content/handout/<任一題庫>/questions.json` 與 `ids.json`（講義原文逐字保留；2026-11-29 起排除樣式改成題庫資料夾底下的這兩個檔）；`decks.json` 的 `note`、`banks.json` 的說明與這個資料夾的說明文字仍照站規。
 - 第 1.4 節與第 5.7 節的頁碼規則不適用：`slide` 是審核頁與學生頁對照講義要用的；`formula-links.json` 同理（公式頁的講義出處只能寫在這裡）。
 - `docs:examples` 只驗 ```json 區塊並依 ID 前綴找 schema，所以本節的範例一律用 ```jsonc。
 - 不進 precache、紀錄另開資料庫 `ledgerland-exam`（每題的累計跟著備份走，2026-11-05）：見 06 第 3.2、4.2、4.6 節；頁面見 [02 網站架構](02-site-architecture.md) 第 1.1 節。

@@ -196,13 +196,17 @@ export function Home() {
           <ImportPromptCard {...importPrompt} />
         </div>
         <div className="ll-home__side">
-          {/* 期中考苦練（M4c）：靜態的入口卡，不讀資料庫、不影響首頁的第一次繪製 */}
+          {/* 考試苦練（M4c；2026-11-29 起是題庫選擇頁）：靜態的入口卡，不讀資料庫、不影響首頁的第一次繪製 */}
           <NavCard
             as="div"
             href={localePath(locale, '/exam/')}
             icon={<BookIcon />}
-            title={t({ id: 'exam.title', message: '期中考苦練', comment: '苦練區首頁的標題；入口與 Tab 的 also 都用這個名稱' })}
-            description={t({ id: 'home.exam.desc', message: '先讀題、再練習、最後模擬考；題目與答案照講義', comment: '首頁苦練入口卡的說明' })}
+            title={t({ id: 'exam.drills.title', message: '考試苦練', comment: '題庫選擇頁的標題；首頁與「我的」的入口也用這個名稱' })}
+            description={t({
+              id: 'home.exam.banks.desc',
+              message: '期中考與期末考講義的練習題，答錯的題會留下來複習',
+              comment: '首頁苦練入口卡的說明（2026-11-29 起有兩個題庫）',
+            })}
             data-testid="home-exam"
           />
           <NavCard

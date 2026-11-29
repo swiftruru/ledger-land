@@ -151,8 +151,8 @@ const question = (page: Page) => page.locator('.ll-question');
 async function answerFirstExamQuestionWrong(page: Page): Promise<void> {
   type Deck = { id: string; file: string; sections: { questionIds: string[] }[] };
   type Q = { id: string; options: { letter: string }[]; answer: string[] };
-  const manifest = (await (await page.request.get('/content/content-manifest.json')).json()) as { handouts: { decks: Deck[] }[] };
-  const deck = manifest.handouts[0]!.decks.find((d) => d.id === 'd1')!;
+  const manifest = (await (await page.request.get('/content/content-manifest.json')).json()) as { handouts: { id: string; decks: Deck[] }[] };
+  const deck = manifest.handouts.find((h) => h.id === 'midterm')!.decks.find((d) => d.id === 'd1')!;
   const file = (await (await page.request.get(`/${deck.file}`)).json()) as { questions: Q[] };
   const q = file.questions.find((x) => x.id === deck.sections[0]!.questionIds[0])!;
   const wrong = q.options.findIndex((o) => !q.answer.includes(o.letter));
@@ -471,13 +471,14 @@ export const CASES: readonly PageCase[] = [
   },
 
   // 錯題本
-  // 期中考苦練（M4c）：首頁、練習中、確認答案後、老師審核頁；題目是講義原文（只有中文）
-  { group: '苦練', name: '首頁', path: '/exam/', tablet: true, prepare: (page) => visible(page, 'exam-step-read') },
+  // 考試苦練（M4c；2026-11-29 起有題庫層，網址都在 /exam/midterm/ 底下）：題庫選擇頁、題庫首頁、練習中、確認答案後、問老師頁；題目是講義原文（只有中文）
+  { group: '苦練', name: '題庫選擇頁', path: '/exam/', tablet: true, prepare: (page) => visible(page, 'exam-bank-midterm') },
+  { group: '苦練', name: '首頁', path: '/exam/midterm/', tablet: true, prepare: (page) => visible(page, 'exam-step-read') },
   // 三步的首頁（2026-11-06）：讀過一題之後，第 1 步是「接著讀」
   {
     group: '苦練',
     name: '首頁（讀過）',
-    path: '/exam/',
+    path: '/exam/midterm/',
     tablet: true,
     prepare: async (page) => {
       await page.getByTestId('exam-read-go').click();
@@ -487,11 +488,11 @@ export const CASES: readonly PageCase[] = [
       await expect(page.getByTestId('exam-read-count')).toContainText(/已讀 1／|Read 1 of /);
     },
   },
-  { group: '苦練', name: '練習中', path: '/exam/d1s1/', prepare: (page) => expect(question(page)).toBeVisible() },
+  { group: '苦練', name: '練習中', path: '/exam/midterm/d1s1/', prepare: (page) => expect(question(page)).toBeVisible() },
   {
     group: '苦練',
     name: '確認答案後',
-    path: '/exam/d1s1/',
+    path: '/exam/midterm/d1s1/',
     prepare: async (page) => {
       await question(page).getByRole('radio').first().check();
       await question(page)
@@ -502,12 +503,12 @@ export const CASES: readonly PageCase[] = [
   },
   { group: '苦練', name: '老師審核', path: '/exam/teacher/', tablet: true, prepare: (page) => visible(page, 'exam-teacher-card') },
   // 第二批（2026-11-05）：背題瀏覽只看第一份講義（整份 300 題掃起來太久）、錯題與不熟的清單（新使用者是空狀態）
-  { group: '苦練', name: '背題瀏覽', path: '/exam/browse/?deck=d1', tablet: true, prepare: (page) => visible(page, 'exam-browse-tools') },
+  { group: '苦練', name: '背題瀏覽', path: '/exam/midterm/browse/?deck=d1', tablet: true, prepare: (page) => visible(page, 'exam-browse-tools') },
   // 背題瀏覽的搜尋結果（2026-11-06）：比中的字有底色，摘錄是第二行
   {
     group: '苦練',
     name: '背題搜尋',
-    path: '/exam/browse/?deck=d1&find=%E7%8F%BE%E9%87%91',
+    path: '/exam/midterm/browse/?deck=d1&find=%E7%8F%BE%E9%87%91',
     tablet: true,
     prepare: async (page) => {
       await visible(page, 'exam-browse-row');
@@ -518,7 +519,7 @@ export const CASES: readonly PageCase[] = [
   {
     group: '苦練',
     name: '背題閱讀',
-    path: '/exam/browse/?deck=d1',
+    path: '/exam/midterm/browse/?deck=d1',
     tablet: true,
     prepare: async (page) => {
       await visible(page, 'exam-browse-go');
@@ -527,11 +528,42 @@ export const CASES: readonly PageCase[] = [
     },
   },
   // 模擬考（第二批的第二次交付）：設定、作答中（限時的倒數每秒在變，所以選不限時）、交卷後的成績
-  { group: '苦練', name: '模擬考設定', path: '/exam/mock/', prepare: (page) => visible(page, 'exam-mock-setup') },
+  { group: '苦練', name: '模擬考設定', path: '/exam/midterm/mock/', prepare: (page) => visible(page, 'exam-mock-setup') },
+  // 期末考題庫的首頁（2026-11-29）：講義依交易性質分六類，一類一張卡；展開第一類的「各份講義」
+  {
+    group: '苦練',
+    name: '期末考首頁（展開第一類）',
+    path: '/exam/final/',
+    tablet: true,
+    prepare: async (page) => {
+      await visible(page, 'exam-group-g1');
+      await page
+        .getByTestId('exam-group-g1')
+        .getByText(/^各份講義$|^By handout$/)
+        .click();
+      await visible(page, 'exam-deck-d1');
+    },
+  },
+  // 期末考題庫（2026-11-29）：18 份講義的範圍選擇器排成格子，選了一份講義時下面有名稱
+  {
+    group: '苦練',
+    name: '期末考模擬考設定',
+    path: '/exam/final/mock/',
+    tablet: true,
+    prepare: async (page) => {
+      await visible(page, 'exam-mock-setup');
+      await page
+        .getByRole('radiogroup', { name: /^範圍$|^Scope$/ })
+        .getByRole('radio')
+        .nth(9)
+        .click();
+      await visible(page, 'exam-mock-scope-name');
+    },
+  },
   {
     group: '苦練',
     name: '模擬考中',
-    path: '/exam/mock/',
+    path: '/exam/midterm/mock/',
     prepare: async (page) => {
       await page.getByRole('radio', { name: /^不限時$|^Untimed$/ }).click();
       await page.getByTestId('exam-mock-start').click();
@@ -541,7 +573,7 @@ export const CASES: readonly PageCase[] = [
   {
     group: '苦練',
     name: '模擬考成績',
-    path: '/exam/mock/',
+    path: '/exam/midterm/mock/',
     prepare: async (page) => {
       await page.getByRole('radio', { name: /^不限時$|^Untimed$/ }).click();
       await page.getByTestId('exam-mock-start').click();
@@ -555,11 +587,16 @@ export const CASES: readonly PageCase[] = [
     },
   },
   // 錯題複習的清單（2026-11-13 改寫）：新使用者是空狀態；答錯一題之後才有進度卡、最需要加強的地方與三個分頁
-  { group: '苦練', name: '錯題清單（空）', path: '/exam/list/', prepare: (page) => expect(page.getByText(/^還沒有錯題$|^No mistakes yet$/)).toBeVisible() },
+  {
+    group: '苦練',
+    name: '錯題清單（空）',
+    path: '/exam/midterm/list/',
+    prepare: (page) => expect(page.getByText(/^還沒有錯題$|^No mistakes yet$/)).toBeVisible(),
+  },
   {
     group: '苦練',
     name: '錯題清單',
-    path: '/exam/d1s1/',
+    path: '/exam/midterm/d1s1/',
     prepare: async (page) => {
       await answerFirstExamQuestionWrong(page);
       // 同一個語系與主題下換到清單頁
@@ -575,13 +612,13 @@ export const CASES: readonly PageCase[] = [
   {
     group: '苦練',
     name: '練習紀錄（空）',
-    path: '/exam/history/',
+    path: '/exam/midterm/history/',
     prepare: (page) => expect(page.getByText(/^還沒有練習紀錄$|^No practice log yet$/)).toBeVisible(),
   },
   {
     group: '苦練',
     name: '練習紀錄',
-    path: '/exam/d1s1/',
+    path: '/exam/midterm/d1s1/',
     prepare: async (page) => {
       await answerFirstExamQuestionWrong(page);
       const url = new URL(page.url());

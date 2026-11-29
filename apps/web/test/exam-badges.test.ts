@@ -1,6 +1,14 @@
 // 苦練徽章的判定（features/badges/exam.ts）：純函式
 import { describe, expect, it } from 'vitest';
-import { EXAM_BADGES, MOCK_BADGE_MIN_QUESTIONS, earnedExamBadges, examBadgesOf, isExamBadgeId } from '../src/features/badges/exam.ts';
+import {
+  EXAM_BADGES,
+  EXAM_BADGES_PER_BANK,
+  MOCK_BADGE_MIN_QUESTIONS,
+  earnedExamBadges,
+  examBadgesFor,
+  examBadgesOf,
+  isExamBadgeId,
+} from '../src/features/badges/exam.ts';
 import { isSpecialBadgeId } from '../src/features/badges/special.ts';
 
 const decks = [
@@ -21,6 +29,34 @@ describe('苦練徽章：定義', () => {
     }
     expect(isExamBadgeId('badge:ch_abc')).toBe(false);
     expect(isExamBadgeId('badge:special:credits-eggs')).toBe(false);
+  });
+
+  it('一個題庫一套六枚（2026-11-29）：期中考的 ID 照舊是 badge:exam:<key>，其他題庫是 badge:exam:<題庫>:<key>，都算苦練徽章', () => {
+    expect(EXAM_BADGES_PER_BANK).toBe(6);
+    expect(examBadgesFor('midterm')).toEqual(EXAM_BADGES);
+    expect(examBadgesFor('midterm').map((b) => b.unlockId)).toEqual([
+      'badge:exam:read-deck',
+      'badge:exam:read-all',
+      'badge:exam:practised-all',
+      'badge:exam:no-wrong',
+      'badge:exam:mock-first',
+      'badge:exam:mock-pass',
+    ]);
+    const final = examBadgesFor('final');
+    expect(final.map((b) => b.unlockId)).toEqual([
+      'badge:exam:final:read-deck',
+      'badge:exam:final:read-all',
+      'badge:exam:final:practised-all',
+      'badge:exam:final:no-wrong',
+      'badge:exam:final:mock-first',
+      'badge:exam:final:mock-pass',
+    ]);
+    // key、步驟與層級跟期中考一樣（名稱、條件與圖樣共用）
+    expect(final.map(({ key, step, tier }) => ({ key, step, tier }))).toEqual(EXAM_BADGES.map(({ key, step, tier }) => ({ key, step, tier })));
+    for (const b of final) {
+      expect(isExamBadgeId(b.unlockId)).toBe(true);
+      expect(b.unlockId).toMatch(/^badge:[A-Za-z0-9_.:-]+$/);
+    }
   });
 });
 
@@ -87,5 +123,13 @@ describe('苦練徽章：只判定手上有的事實；已經拿到的', () => {
       ['readDeck', '2026-11-06T10:00:00+08:00'],
       ['mockPass', '2026-11-07T10:00:00+08:00'],
     ]);
+  });
+  it('各題庫只讀自己的解鎖：期末考的不會吃到期中考的，期中考的也不會吃到期末考的', () => {
+    const unlocks = new Map([
+      ['badge:exam:read-deck', '2026-11-06T10:00:00+08:00'],
+      ['badge:exam:final:mock-first', '2026-12-01T10:00:00+08:00'],
+    ]);
+    expect([...examBadgesOf(unlocks, 'final')]).toEqual([['mockFirst', '2026-12-01T10:00:00+08:00']]);
+    expect([...examBadgesOf(unlocks, 'midterm')]).toEqual([['readDeck', '2026-11-06T10:00:00+08:00']]);
   });
 });

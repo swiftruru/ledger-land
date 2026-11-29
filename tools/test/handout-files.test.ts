@@ -1,0 +1,73 @@
+// 講義題庫的讀檔（tools/lib/handout-files.mjs）對 repo 裡真實的 content/handout/：banks.json 列的題庫、資料夾一一對應、零 issues、ID 唯一、
+// 期中題庫 307 題收錄、期末題庫三批 131 題收錄（這兩個數字跟著 content/handout/ 的資料走，改題庫時一起改）。不印任何題目文字。
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { roleOfQuestion } from '../lib/content-schema-bridge.mjs';
+import { ROOT, readJson } from '../lib/fs.mjs';
+import { bankArg, loadAllHandoutIds, loadBankIds, loadHandout, loadHandoutFiles } from '../lib/handout-files.mjs';
+
+/** content/formulas/ 的全部 ID（含草稿），對照檔的檢查要用 */
+const formulaIds = () => {
+  const dir = join(ROOT, 'content/formulas');
+  return new Set(
+    readdirSync(dir)
+      .filter((f) => f.endsWith('.json'))
+      .map((f) => readJson(join(dir, f)).id as string),
+  );
+};
+
+describe('handout-files（真實資料）', () => {
+  it('banks.json 列 midterm 與 final 兩個題庫，資料夾對得上；--bank 預設 midterm，不認識的題庫丟錯', () => {
+    expect(loadBankIds()).toEqual(['midterm', 'final']);
+    expect(bankArg([])).toBe('midterm');
+    expect(bankArg(['--bank', 'midterm', '--dry-run'])).toBe('midterm');
+    expect(bankArg(['--bank', 'final'])).toBe('final');
+    expect(() => bankArg(['--bank', 'nope'])).toThrow('不在');
+    expect(() => bankArg(['--bank'])).toThrow('--bank');
+    expect(() => loadHandoutFiles('nope')).toThrow('少了');
+  });
+
+  it('loadHandout：兩個題庫、零 issues、hq_ ID 跨題庫唯一、期中 307 題與期末 131 題收錄、只有期中有公式對照', () => {
+    const { handouts, issues } = loadHandout({ formulaIds: formulaIds() });
+    expect(issues).toEqual([]);
+    // 沒給公式 ID 時，對照檔指到的公式都算不存在（content:check 一定會給）
+    expect(loadHandout().issues.every((i) => i.rule === 'handout.formulaLinks')).toBe(true);
+    expect(handouts).not.toBeNull();
+    expect(handouts!.map((h) => h.id)).toEqual(['midterm', 'final']);
+    const [bank, final] = handouts!;
+    expect(bank!.bank.id).toBe('midterm');
+    const ids = bank!.bank.questions.map((q: { id: string }) => q.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(bank!.bank.questions.filter((q: { status: string }) => q.status === 'included')).toHaveLength(307);
+    expect(bank!.links.links.length).toBeGreaterThan(0);
+    expect(bank!.resolvedLinks.length).toBe(bank!.links.links.length);
+    // 期末（三批十八份）：131 題收錄、49 題財務指標類不收、7 題收錄但想請教；沒有公式對照
+    expect(final!.bank.id).toBe('final');
+    expect(final!.bank.questions.filter((q: { status: string }) => q.status === 'included')).toHaveLength(131);
+    expect(final!.bank.questions.filter((q: { exclusion?: { reason: string } }) => q.exclusion?.reason === 'ratio')).toHaveLength(49);
+    expect(final!.bank.questions.filter((q: { exclusion?: { reason: string } }) => q.exclusion?.reason === 'check')).toHaveLength(7);
+    expect(final!.links.links).toHaveLength(0);
+    // 期末的六類（2026-11-29）：每份講義恰好一類
+    const groups = final!.decks.groups as { id: string; decks: string[] }[];
+    expect(groups.map((g) => g.id)).toEqual(['g1', 'g2', 'g3', 'g4', 'g5', 'g6']);
+    expect(groups.flatMap((g) => g.decks).sort()).toEqual(final!.decks.decks.map((d: { id: string }) => d.id).sort());
+    expect(bank!.decks.groups).toBeUndefined();
+    // 期末的五個角色（2026-11-29）：每一題收錄的題都判得出角色（loadHandout 零 issues 已經保證），這裡看分布不要歪掉
+    const roles = final!.decks.roles as { id: string; title: string; keywords: string[] }[];
+    expect(roles.map((r) => r.id)).toEqual(['r1', 'r2', 'r3', 'r4', 'r5']);
+    const counts = roles.map(
+      (r) =>
+        final!.bank.questions.filter((q: { status: string; topic: string; scenario: string }) => q.status === 'included' && roleOfQuestion(q, roles) === r.id)
+          .length,
+    );
+    expect(counts.reduce((a, b) => a + b, 0)).toBe(131);
+    for (const c of counts) expect(c).toBeGreaterThanOrEqual(5);
+    expect(bank!.decks.roles).toBeUndefined();
+    const finalIds = final!.bank.questions.map((q: { id: string }) => q.id);
+    expect(finalIds.some((id: string) => ids.includes(id))).toBe(false);
+    const all = loadAllHandoutIds();
+    expect(all.size).toBe(Object.keys(bank!.ids).length + Object.keys(final!.ids).length);
+    for (const id of [...ids, ...finalIds]) expect(all.has(id)).toBe(true);
+  });
+});

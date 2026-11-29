@@ -1,18 +1,24 @@
 // 期中考苦練的題組（M4c）：由 manifest.handouts 的小索引組出來，不必載題庫。
 // 題組 ID：all（全部）、wrong（錯題複習：這台裝置答錯過、還沒熟練、今天要練的題，依優先順序；2026-11-13 之前是「上一次答錯的」）、
-// unsure（練過但還沒熟練的，M4c 第二批）、講義 ID（d1）、段 ID（d1s2）、
+// unsure（練過但還沒熟練的，M4c 第二批）、講義 ID（d1）、段 ID（d1s2）、分類 ID（g1，2026-11-29：期末題庫依交易性質分的類，整類一起練，
+// 講義依類內順序、段依原順序；期中題庫沒有分類）、角色 ID（r1，2026-11-29：期末題庫每一題是某個利害關係人對這筆交易的看法，
+// 分五個角色，整個角色一起練，題依講義順序；期中題庫沒有角色）、
 // formula:<公式 ID>（一條會計公式的相關講義題，2026-11-07；題目清單來自公式索引，依講義順序）。
 // teacher、list、browse、mock 是苦練區其他頁面的路由，不是題組。
-import type { FormulaIndexEntry, HandoutDeckEntry, HandoutManifestEntry } from '../../lib/content.ts';
+import type { FormulaIndexEntry, HandoutDeckEntry, HandoutGroupEntry, HandoutManifestEntry, HandoutRoleEntry } from '../../lib/content.ts';
 
 export interface ExamSet {
   id: string;
-  kind: 'all' | 'wrong' | 'unsure' | 'deck' | 'section' | 'formula';
+  kind: 'all' | 'wrong' | 'unsure' | 'deck' | 'section' | 'group' | 'role' | 'formula';
   deckIds: string[];
   questionIds: string[];
-  /** 講義或段的標題、公式的名稱（all、wrong 與 unsure 由頁面自己翻譯） */
+  /** 講義、段、分類或角色的標題、公式的名稱（all、wrong 與 unsure 由頁面自己翻譯） */
   title?: string;
   deck?: HandoutDeckEntry;
+  /** group 題組：那一類 */
+  group?: HandoutGroupEntry;
+  /** role 題組：那個角色 */
+  role?: HandoutRoleEntry;
   /** formula 題組：公式 ID（回公式頁用） */
   formulaId?: string;
 }
@@ -20,7 +26,13 @@ export interface ExamSet {
 const FORMULA_SET_RE = /^formula:(fm_[0-9a-hjkmnp-tv-z]{8})$/;
 export const formulaIdOfSet = (id: string): string | null => FORMULA_SET_RE.exec(id)?.[1] ?? null;
 export const isSetId = (id: string): boolean =>
-  id === 'all' || id === 'wrong' || id === 'unsure' || /^d[1-9]\d*(s[1-9]\d*)?$/.test(id) || FORMULA_SET_RE.test(id);
+  id === 'all' ||
+  id === 'wrong' ||
+  id === 'unsure' ||
+  /^d[1-9]\d*(s[1-9]\d*)?$/.test(id) ||
+  /^g[1-9]\d*$/.test(id) ||
+  /^r[1-9]\d*$/.test(id) ||
+  FORMULA_SET_RE.test(id);
 
 /** 會變動的題組：題目是依這台裝置的紀錄挑的（wrong、unsure），每答一題都可能變。這種題組每次進來都重新出題，不沿用存下來的一輪
  *  （2026-11-13：沿用的話，錯題練習裡再答錯的題下次進來會被跳過，或只看到上一輪的總結卡） */
@@ -62,6 +74,26 @@ export function resolveSet(index: HandoutManifestEntry, setId: string, picks: Se
     const ids = ordered ? ordered.filter((id) => picked.has(id) && bank.has(id)) : inBank.filter((id) => picked.has(id));
     const deckIds = decks.filter((d) => d.sections.some((s) => s.questionIds.some((id) => picked.has(id)))).map((d) => d.id);
     return { id: setId, kind: setId, deckIds, questionIds: ids };
+  }
+  const group = index.groups?.find((g) => g.id === setId);
+  if (group) {
+    const picked = group.deckIds.map((id) => decks.find((d) => d.id === id)).filter((d): d is HandoutDeckEntry => d !== undefined);
+    return {
+      id: setId,
+      kind: 'group',
+      deckIds: picked.map((d) => d.id),
+      questionIds: picked.flatMap((d) => d.sections.flatMap((s) => s.questionIds)),
+      title: group.title,
+      group,
+    };
+  }
+  const role = index.roles?.find((r) => r.id === setId);
+  if (role) {
+    // 角色的題散在各份講義裡：照講義順序挑出屬於這個角色的，講義只載有這些題的
+    const wanted = new Set(role.questionIds);
+    const ids = allQuestionIds(index).filter((id) => wanted.has(id));
+    const deckIds = decks.filter((d) => d.sections.some((s) => s.questionIds.some((id) => wanted.has(id)))).map((d) => d.id);
+    return { id: setId, kind: 'role', deckIds, questionIds: ids, title: role.title, role };
   }
   for (const d of decks) {
     if (d.id === setId) return { id: setId, kind: 'deck', deckIds: [d.id], questionIds: d.sections.flatMap((s) => s.questionIds), title: d.title, deck: d };

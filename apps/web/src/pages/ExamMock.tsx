@@ -1,11 +1,11 @@
-// 模擬考（M4c 第二批的第二次交付，2026-11-05；02 第 1.1 節）：/exam/mock/，同一條路由三個畫面，由 ledgerland-exam 裡鍵是 mock 的那一輪決定。
+// 模擬考（M4c 第二批的第二次交付，2026-11-05；02 第 1.1 節）：/exam/<題庫>/mock/，同一條路由三個畫面，由 ledgerland-exam 裡鍵是 mock（其他題庫是 <題庫>:mock，features/exam/bank.ts）的那一輪決定。
 // 設定：範圍（全部或一份講義）、題數（40、50、100；維護者 2026-11-07 的決定）、每題秒數（不限時、45、60、90；維護者的決定：由學生在開頭自己選），選的存在裝置上。
 // 作答：隨機抽題，不顯示對錯、沒有回饋，可以上一題、下一題與改選；限時的場次題號列右邊倒數，時間照牆上的鐘走（離開頁面不暫停），時間到自動交卷。
 // 交卷後：成績、用時、未作答題數，逐題可展開看我選的、正解與解析（HandoutQuestionReadout）。作答算進同一份紀錄（錯過的題、熟練），
 // 沒選的題算錯但不寫進紀錄。成績留到下一場開始或按「換設定」為止。noindex，作答中不跳更新提示。
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { formatNumber, formatPercent, localePath } from '@ledgerland/i18n';
+import { formatNumber, formatPercent } from '@ledgerland/i18n';
 import {
   Badge,
   BookIcon,
@@ -26,9 +26,12 @@ import {
 import { awardExamBadges } from '../features/badges/award-exam.ts';
 import type { ExamBadgeKey } from '../features/badges/exam.ts';
 import { ExamBadgeToast } from '../features/badges/ExamBadgeToast.tsx';
+import { bankStates, runKey } from '../features/exam/bank.ts';
+import { useBankText } from '../features/exam/bank-text.ts';
 import { getExamDb, nextState, type QuestionState } from '../features/exam/db.ts';
 import { HandoutQuestionCard } from '../features/exam/HandoutQuestionCard.tsx';
 import { HandoutQuestionReadout } from '../features/exam/HandoutQuestionReadout.tsx';
+import { RoleTag, roleTitleOf } from '../features/exam/RoleTag.tsx';
 import {
   MOCK_COUNT_OPTIONS,
   SECONDS_OPTIONS,
@@ -58,10 +61,10 @@ import {
   usedSeconds,
   type ExamRun,
 } from '../features/exam/run.ts';
+import { useExamBank } from '../features/exam/useExamBank.ts';
 import { FormulaPills, useFormulasOfQuestions } from '../features/formulas/FormulaPills.tsx';
 import { loadHandoutDeck, loadHandoutIndex, type HandoutManifestEntry, type HandoutQuestionSnapshot } from '../lib/content.ts';
 import { usePageReady } from '../lib/page-ready.tsx';
-import { useLocale } from '../lib/useLocale.ts';
 import '../styles/exam.css';
 
 /** runs store 的鍵：一次只有一場模擬考 */
@@ -78,7 +81,7 @@ type View =
 
 async function loadQuestions(index: HandoutManifestEntry, wanted: (id: string) => boolean): Promise<Map<string, HandoutQuestionSnapshot>> {
   const decks = index.decks.filter((d) => d.sections.some((s) => s.questionIds.some(wanted)));
-  const files = await Promise.all(decks.map((d) => loadHandoutDeck(d.id)));
+  const files = await Promise.all(decks.map((d) => loadHandoutDeck(index.id, d.id)));
   return new Map(
     files
       .flatMap((f) => f.questions)
@@ -88,13 +91,21 @@ async function loadQuestions(index: HandoutManifestEntry, wanted: (id: string) =
 }
 
 export default function ExamMock() {
+  const { bank } = useExamBank();
+  // 換題庫時整頁重來（狀態都是這個題庫的）
+  return <Mock key={bank} />;
+}
+
+function Mock() {
   const { t } = useLingui();
-  const locale = useLocale();
+  const { bank, locale, href } = useExamBank();
+  const text = useBankText(bank);
   // 成績畫面逐題的「相關公式」膠囊（作答中不顯示）
   const formulasOf = useFormulasOfQuestions();
-  const href = (p: string) => localePath(locale, p);
   const n = (x: number) => formatNumber(x, locale);
   const db = getExamDb();
+  /** runs store 的鍵：期中考是 mock，其他題庫是 <題庫>:mock */
+  const mockKey = runKey(bank, MOCK_KEY);
   const [view, setView] = useState<View>({ kind: 'loading' });
   /** 這一次交卷而新拿到的苦練徽章（浮動提示用） */
   const [newBadges, setNewBadges] = useState<readonly ExamBadgeKey[]>([]);
@@ -104,14 +115,14 @@ export default function ExamMock() {
     if (!resultRun) return;
     let alive = true;
     const sum = summarise(resultRun);
-    void awardExamBadges({ mock: { total: sum.total, correct: sum.correct } }).then((award) => {
+    void awardExamBadges(bank, { mock: { total: sum.total, correct: sum.correct } }).then((award) => {
       if (alive && award.added.length > 0) setNewBadges(award.added);
     });
     return () => {
       alive = false;
     };
-  }, [resultRun]);
-  const [settings, setSettings] = useState<MockSettings>(readExamMockSettings);
+  }, [resultRun, bank]);
+  const [settings, setSettings] = useState<MockSettings>(() => readExamMockSettings(bank));
   const [shuffle] = useState(readExamShuffle);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -155,17 +166,17 @@ export default function ExamMock() {
   useEffect(() => {
     let alive = true;
     (async (): Promise<View> => {
-      const index = await loadHandoutIndex();
+      const index = await loadHandoutIndex(bank);
       if (!index) return { kind: 'error' };
       const list = await db.allStates().catch(() => [] as QuestionState[]);
-      states.current = new Map(list.map((s) => [s.questionId, s]));
-      const stored = await db.getRun(MOCK_KEY).catch(() => undefined);
+      states.current = bankStates(new Map(list.map((s) => [s.questionId, s])), index);
+      const stored = await db.getRun(mockKey).catch(() => undefined);
       if (!stored || !isMock(stored)) return { kind: 'setup', index };
       const ids = new Set(stored.questionIds);
       const questions = await loadQuestions(index, (id) => ids.has(id));
       const restored = restoreRun(stored, questions);
       if (!restored) {
-        await db.deleteRun(MOCK_KEY).catch(() => {});
+        await db.deleteRun(mockKey).catch(() => {});
         return { kind: 'setup', index };
       }
       if (isFinished(restored.run)) return { kind: 'result', index, run: restored.run, questions, expired: false };
@@ -179,7 +190,7 @@ export default function ExamMock() {
     return () => {
       alive = false;
     };
-  }, [db, finish]);
+  }, [db, finish, bank, mockKey]);
   usePageReady(view.kind !== 'loading');
 
   // 限時的場次每秒看一次鐘；分頁切回來時馬上對時
@@ -216,9 +227,9 @@ export default function ExamMock() {
     <TopBar
       title={t({ id: 'exam.mock.title', message: '模擬考', comment: '模擬考頁的標題；苦練首頁的入口也用這個名稱' })}
       titleId="ll-exam-mock-title"
-      backHref={href('/exam/')}
-      backLabel={t({ id: 'exam.run.back', message: '回到期中考苦練' })}
-      backShortLabel={t({ id: 'exam.run.back.short', message: '苦練' })}
+      backHref={href('/')}
+      backLabel={text.back}
+      backShortLabel={text.short}
     />
   );
   if (view.kind === 'loading') return topBar;
@@ -243,7 +254,7 @@ export default function ExamMock() {
     try {
       const scope = wanted.scope === 'all' || decks.some((d) => d.id === wanted.scope) ? wanted.scope : 'all';
       const chosen: MockSettings = { ...wanted, scope };
-      writeExamMockSettings(chosen);
+      writeExamMockSettings(bank, chosen);
       setSettings(chosen);
       const ids = new Set(idsOf(scope));
       const questions = await loadQuestions(index, (id) => ids.has(id));
@@ -251,7 +262,7 @@ export default function ExamMock() {
         .map((id) => questions.get(id))
         .filter((q): q is HandoutQuestionSnapshot => q !== undefined);
       const run = startRun({
-        key: MOCK_KEY,
+        key: mockKey,
         questions: pool,
         order: 'random',
         bankRev: index.rev,
@@ -273,7 +284,7 @@ export default function ExamMock() {
     }
   };
   const toSetup = () => {
-    void db.deleteRun(MOCK_KEY).catch(() => {});
+    void db.deleteRun(mockKey).catch(() => {});
     setConfirming(false);
     setView({ kind: 'setup', index });
   };
@@ -288,6 +299,7 @@ export default function ExamMock() {
   // ---- 設定 ----
   if (view.kind === 'setup') {
     const total = limitOf(settings.count, idsOf(settings.scope).length);
+    const scopeDeck = decks.find((d) => d.id === settings.scope) ?? null;
     const pick = (patch: Partial<MockSettings>) => setSettings((s) => ({ ...s, ...patch }));
     return (
       <>
@@ -310,7 +322,7 @@ export default function ExamMock() {
               labelledBy="ll-exam-mock-scope"
               onChange={(scope) => pick({ scope })}
               options={[
-                { value: 'all', label: t({ id: 'exam.mock.scope.all', message: '三份講義', comment: '模擬考範圍：全部講義' }) },
+                { value: 'all', label: t({ id: 'exam.mock.scope.allHandouts', message: '全部講義', comment: '模擬考範圍：這個題庫的全部講義' }) },
                 ...decks.map((d) => ({
                   value: d.id,
                   label: <span className="ll-num">{d.code}</span>,
@@ -318,6 +330,12 @@ export default function ExamMock() {
                 })),
               ]}
             />
+            {/* 膠囊只有編號：選了一份講義時在下面寫出它的名稱（2026-11-29；期末考 18 份都是一筆交易，光看編號分不出來） */}
+            {scopeDeck && (
+              <p className="ll-exam-hero__note" data-testid="exam-mock-scope-name">
+                <span className="ll-num">{t({ id: 'exam.deck.code', message: `講義 ${scopeDeck.code}` })}</span> <span lang="zh-TW">{scopeDeck.title}</span>
+              </p>
+            )}
           </div>
           <div className="ll-exam-mock__field">
             <span id="ll-exam-mock-count" className="ll-exam-hero__random-label">
@@ -415,20 +433,20 @@ export default function ExamMock() {
               size="md"
               icon={<RetryIcon />}
               busy={busy}
-              onClick={() => void start(parseMockSettings(run.settings))}
+              onClick={() => void start(parseMockSettings(run.settings, bank))}
               data-testid="exam-mock-again"
             >
               {t({ id: 'exam.mock.again', message: '再考一次', comment: '模擬考成績卡的按鈕：用同樣的設定再抽一場' })}
             </Button>
             {wrongAnswered > 0 && (
-              <Button size="md" icon={<BookIcon />} href={href('/exam/wrong/')} data-testid="exam-mock-wrong">
+              <Button size="md" icon={<BookIcon />} href={href('/wrong/')} data-testid="exam-mock-wrong">
                 {t({ id: 'exam.summary.retryWrong', message: `到錯題複習訂正（${n(wrongAnswered)} 題）` })}
               </Button>
             )}
             <Button size="md" variant="quiet" icon={<GearIcon />} onClick={toSetup} data-testid="exam-mock-resetup">
               {t({ id: 'exam.mock.resetup', message: '換設定', comment: '模擬考成績卡的按鈕：回到設定畫面（這一場的成績不再保留）' })}
             </Button>
-            <Button size="md" variant="quiet" icon={<HouseIcon />} href={href('/exam/')}>
+            <Button size="md" variant="quiet" icon={<HouseIcon />} href={href('/')}>
               {t({ id: 'exam.run.home', message: '回到苦練首頁' })}
             </Button>
           </div>
@@ -470,7 +488,12 @@ export default function ExamMock() {
                     )
                   }
                 >
-                  <HandoutQuestionReadout q={q} heading={false} chosen={a.chosen}>
+                  <HandoutQuestionReadout
+                    q={q}
+                    heading={false}
+                    chosen={a.chosen}
+                    {...(roleTitleOf(index, q) === null ? {} : { source: <RoleTag index={index} q={q} /> })}
+                  >
                     <FormulaPills questionId={q.id} formulas={formulasOf} />
                   </HandoutQuestionReadout>
                 </Disclosure>
@@ -537,14 +560,20 @@ export default function ExamMock() {
               ? t({ id: 'exam.mock.submit', message: '交卷', comment: '模擬考：交卷按鈕' })
               : t({ id: 'exam.mock.next', message: '下一題', comment: '模擬考：到下一題（不判分，可以沒選就跳過）' })
           }
-          {...(remaining === null
+          {...(remaining === null && roleTitleOf(index, q) === null
             ? {}
             : {
+                // 題號列右側：角色標籤（有角色的題庫）加倒數（限時的場次）
                 meta: (
-                  <span className="ll-exam-mock__timer ll-num" data-testid="exam-mock-timer">
-                    <TimerIcon size={18} />
-                    {t({ id: 'exam.mock.remaining', message: `剩 ${clock(remaining)}`, comment: '模擬考的倒數；time 是時間長度' })}
-                  </span>
+                  <>
+                    <RoleTag index={index} q={q} />
+                    {remaining !== null && (
+                      <span className="ll-exam-mock__timer ll-num" data-testid="exam-mock-timer">
+                        <TimerIcon size={18} />
+                        {t({ id: 'exam.mock.remaining', message: `剩 ${clock(remaining)}`, comment: '模擬考的倒數；time 是時間長度' })}
+                      </span>
+                    )}
+                  </>
                 ),
               })}
         />

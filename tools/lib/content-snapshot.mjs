@@ -20,7 +20,7 @@ import { createHash } from 'node:crypto';
 import { createCoreContext, defaultAccounts, defaultRatios } from '@ledgerland/core';
 import { storyFirstPaint } from './content-rules.mjs';
 import { LOCALES } from '@ledgerland/i18n';
-import { isUnscoredLevel, splitHandout } from './content-schema-bridge.mjs';
+import { isUnscoredLevel, roleOfQuestion, splitHandout } from './content-schema-bridge.mjs';
 
 export const SNAPSHOT_SCHEMA_VERSION = 3;
 
@@ -153,18 +153,22 @@ function questionSnapshot(q, compiled, answerRev) {
   return out;
 }
 
+/** @typedef {{ id?: string; decks: any; bank: any; links?: { links?: unknown[] }; resolvedLinks?: import('@ledgerland/content-schema').ResolvedFormulaLink[] }} HandoutForSnapshot */
+
 /**
- * 講義題庫的 manifest 項目與檔案（只有中文）：收錄的題依講義分檔（去掉 status 與 exclusion），審核用的題（不收的與請老師確認的）另一檔
- * @param {{ decks: any; bank: any }} handout 驗證過的 decks.json 與 midterm.json
+ * 一個講義題庫的 manifest 項目與檔案（只有中文）：收錄的題依講義分檔（去掉 status 與 exclusion），審核用的題（依 HANDOUT_EXCLUSION_RULES 要列給老師看的）另一檔。
+ * 檔名帶題庫 ID（handout_<bank>_<deck>、handout_<bank>_review），好幾個題庫不會撞檔名（2026-11-29）。
+ * @param {HandoutForSnapshot} handout 驗證過的題庫（decks.json 與 questions.json；檔名用 bank.id）
  * @param {(locale: string, name: string, data: unknown) => string} write
  */
 function handoutEntry(handout, write) {
   const { decks, bank } = handout;
   const { included, review } = splitHandout(decks, bank);
-  /** @param {any} q */
+  /** 去掉審核欄位；有角色表時加上判定出的 role（2026-11-29） @param {any} q */
   const strip = (q) => {
     const { status: _s, exclusion: _e, ...rest } = q;
-    return rest;
+    const role = decks.roles ? roleOfQuestion(q, decks.roles) : null;
+    return role ? { ...rest, role } : rest;
   };
   /** @type {any[]} */
   const sorted = [...decks.decks].sort((a, b) => a.order - b.order);
@@ -181,19 +185,38 @@ function handoutEntry(handout, write) {
         title: s.title,
         questionIds: questions.filter((q) => q.section === s.id).map((q) => q.id),
       })),
-      file: write('zh-TW', `handout_${d.id}`, { id: d.id, bank: bank.id, rev: bank.rev, questions: questions.map(strip) }),
+      file: write('zh-TW', `handout_${bank.id}_${d.id}`, { id: d.id, bank: bank.id, rev: bank.rev, questions: questions.map(strip) }),
     };
   });
+  // 講義的分類（decks.json 選用的 groups，2026-11-29）：依列出的順序，題數是這一類各講義收錄的題加總；沒設就沒有這個欄位
+  const groups = decks.groups
+    ? decks.groups.map((/** @type {any} */ g) => ({
+        id: g.id,
+        title: g.title,
+        deckIds: g.decks,
+        questionCount: g.decks.reduce((/** @type {number} */ n, /** @type {string} */ id) => n + (deckEntries.find((d) => d.id === id)?.questionCount ?? 0), 0),
+      }))
+    : undefined;
+  // 角色（decks.json 選用的 roles）：每個角色收錄的題目 ID 依講義順序；沒設就沒有這個欄位
+  const roles = decks.roles
+    ? decks.roles.map((/** @type {any} */ r) => ({
+        id: r.id,
+        title: r.title,
+        questionIds: included.filter((q) => roleOfQuestion(q, decks.roles) === r.id).map((q) => q.id),
+      }))
+    : undefined;
   return {
     id: bank.id,
     title: bank.title,
     rev: bank.rev,
     questionCount: included.length,
     decks: deckEntries,
+    ...(groups ? { groups } : {}),
+    ...(roles ? { roles } : {}),
     review: {
       excluded: review.filter((q) => q.status === 'excluded').length,
       check: review.filter((q) => q.status === 'included').length,
-      file: write('zh-TW', 'handout_review', {
+      file: write('zh-TW', `handout_${bank.id}_review`, {
         bank: bank.id,
         rev: bank.rev,
         decks: sorted.map((d) => ({ id: d.id, code: d.code, title: d.title })),
@@ -210,11 +233,22 @@ export const deckCodeOfVersion = (version) => {
 };
 
 /**
+ * 公式對照用哪一個題庫（2026-11-29，多題庫）：有公式對照（resolvedLinks 或 links.links 非空）的那一個；都沒有就用第一個；沒有題庫回 null
+ * @param {readonly HandoutForSnapshot[] | null | undefined} handouts
+ * @returns {HandoutForSnapshot | null}
+ */
+export function handoutForFormulas(handouts) {
+  if (!handouts || handouts.length === 0) return null;
+  return handouts.find((h) => (h.resolvedLinks?.length ?? 0) > 0 || (h.links?.links?.length ?? 0) > 0) ?? handouts[0] ?? null;
+}
+
+/**
  * 會計公式（08 第 3.11 節，2026-11-07）：每個語系一份小索引（清單、搜尋與題目反查要的欄位）加一份完整內容檔。名稱、別名與類別從名詞與指標登錄檔取；
  * 講義出處與相關題目從講義對照檔（handout.resolvedLinks）帶進來，題目另帶 topic，條目頁不必載講義檔就能列題名。沒有講義題庫時 sources 與 questions 是空的。
+ * 多題庫時只用一個題庫的對照（handoutForFormulas 挑的那一個）。
  * @param {any[]} formulas 進快照的公式（已發布，或含草稿）
  * @param {Map<string, any>} termById
- * @param {{ decks: any; bank: any; resolvedLinks?: import('@ledgerland/content-schema').ResolvedFormulaLink[] } | null | undefined} handout
+ * @param {HandoutForSnapshot | null | undefined} handout
  * @param {readonly { id: string; category: string }[]} ratios
  */
 export function formulaSnapshots(formulas, termById, handout, ratios = defaultRatios) {
@@ -276,8 +310,8 @@ export function formulaSnapshots(formulas, termById, handout, ratios = defaultRa
  * @param {import('./content-rules.mjs').ParsedBundle} parsed Zod 通過的內容（validateBundle 應已無錯誤）
  * @param {Map<string, import('./content-rules.mjs').CompiledQuestion>} compiled runAccountingChecks 的結果
  * @param {{ contentVersion?: number; items?: { id: string; answerRev?: number; rev: number }[] }} lock published.lock.json
- * @param {{ gitCommit?: string; builtAt?: string; includeDrafts?: boolean; accounts?: readonly { id: string; element: string }[]; coreContext?: import('@ledgerland/core').CoreContext; handout?: { decks: any; bank: any; resolvedLinks?: import('@ledgerland/content-schema').ResolvedFormulaLink[] } | null; ratios?: readonly { id: string; category: string }[] }} [meta] includeDrafts：快照連草稿一起收（manifest 標 includesDrafts），
- *   只給本機開發與 E2E；CI 與部署不設。accounts：查名詞要素用的科目表，預設是核心內建的科目表（測試可以換）。handout：驗證過的講義題庫（decks.json 與 midterm.json），沒有就不出講義檔
+ * @param {{ gitCommit?: string; builtAt?: string; includeDrafts?: boolean; accounts?: readonly { id: string; element: string }[]; coreContext?: import('@ledgerland/core').CoreContext; handouts?: readonly HandoutForSnapshot[] | null; ratios?: readonly { id: string; category: string }[] }} [meta] includeDrafts：快照連草稿一起收（manifest 標 includesDrafts），
+ *   只給本機開發與 E2E；CI 與部署不設。accounts：查名詞要素用的科目表，預設是核心內建的科目表（測試可以換）。handouts：驗證過的講義題庫（每個題庫的 decks.json 與 questions.json，依 banks.json 的順序），沒有或空陣列就不出講義檔
  */
 export function buildSnapshot(parsed, compiled, lock, meta = {}) {
   const includeDrafts = meta.includeDrafts === true;
@@ -309,7 +343,7 @@ export function buildSnapshot(parsed, compiled, lock, meta = {}) {
   const questionById = new Map(questions.map((q) => [q.id, q]));
   // 故事（M4a，2026-11-01 起進快照）：每個故事每個語系一檔，authorNotes 不進去；章末與題目的 labRef 只連到快照裡有的故事（quest-map 的 publishedStories）
   const stories = selectItems(parsed.stories, includeDrafts);
-  const formulaSnapshotList = formulaSnapshots(selectItems(parsed.formulas ?? [], includeDrafts), termById, meta.handout, meta.ratios);
+  const formulaSnapshotList = formulaSnapshots(selectItems(parsed.formulas ?? [], includeDrafts), termById, handoutForFormulas(meta.handouts), meta.ratios);
   const levelById = new Map(levels.map((l) => [l.id, l]));
   const tombstones = [
     ...parsed.terms.map((x) => ({ kind: 'term', ...x.data })),
@@ -384,10 +418,10 @@ export function buildSnapshot(parsed, compiled, lock, meta = {}) {
     }),
   );
 
-  // 講義題庫（08 的講義題庫一節，2026-11-04）：老師授權的非原創區，只有中文，一份講義一檔（苦練區只抓要練的那幾份）加一檔審核用的題（老師審核頁）。
+  // 講義題庫（08 的講義題庫一節，2026-11-04）：老師授權的非原創區，只有中文，每個題庫一份講義一檔（苦練區只抓要練的那幾份）加一檔審核用的題（老師審核頁）。
   // 這些檔不進 precache（apps/web/vite.config.ts 的 globIgnores），由 Service Worker 的執行期路由快取（06 第 3.2 節）。manifest.handouts 是小索引：
-  // 講義、各段與題目 ID 清單，苦練首頁只靠它畫進度，不必載題庫
-  const handouts = meta.handout ? [handoutEntry(meta.handout, write)] : undefined;
+  // 每個題庫的講義、各段與題目 ID 清單，依 banks.json 的順序（2026-11-29 起可以有好幾個題庫），苦練首頁只靠它畫進度，不必載題庫
+  const handouts = meta.handouts && meta.handouts.length > 0 ? meta.handouts.map((h) => handoutEntry(h, write)) : undefined;
   const manifest = {
     schemaVersion: SNAPSHOT_SCHEMA_VERSION,
     ...(handouts === undefined ? {} : { handouts }),

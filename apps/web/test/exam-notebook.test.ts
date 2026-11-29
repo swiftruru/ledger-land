@@ -74,10 +74,11 @@ describe('錯題複習的清單', () => {
   });
 
   it('最需要加強的段：還沒熟練的題多的先，同數時累計答錯多的先，再同照講義順序；沒有還沒熟練的題的段不列', () => {
+    // 每一段帶著講義的編號、名稱與段數（清單只有一段的講義不寫段名，2026-11-29）
     expect(weakSections(index, states, clock)).toEqual([
-      { id: 'd1s1', title: '甲一', deckCode: '0-1', open: 2, wrong: 2 },
-      { id: 'd1s2', title: '甲二', deckCode: '0-1', open: 1, wrong: 3 },
-      { id: 'd2s1', title: '乙一', deckCode: '0-2', open: 1, wrong: 2 },
+      { id: 'd1s1', title: '甲一', deckCode: '0-1', deckTitle: '第一份', sectionCount: 2, open: 2, wrong: 2 },
+      { id: 'd1s2', title: '甲二', deckCode: '0-1', deckTitle: '第一份', sectionCount: 2, open: 1, wrong: 3 },
+      { id: 'd2s1', title: '乙一', deckCode: '0-2', deckTitle: '第二份', sectionCount: 1, open: 1, wrong: 2 },
     ]);
     expect(weakSections(index, states, clock, 1)).toHaveLength(1);
     expect(weakSections(index, new Map(), clock)).toEqual([]);

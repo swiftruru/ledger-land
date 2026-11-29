@@ -32,7 +32,16 @@ import {
 } from '../src/features/exam/run.ts';
 import { allQuestionIds, isDynamicSet, isSetId, resolveSet } from '../src/features/exam/sets.ts';
 import { isMastered, MASTERY_STREAK, picksOf, statsOf, unsureIdsOf, wrongIdsOf } from '../src/features/exam/stats.ts';
-import { DEFAULT_MOCK_SETTINGS, encodeMockSettings, limitOf, parseCount, parseMockSettings, parseSeconds } from '../src/features/exam/options.ts';
+import {
+  DEFAULT_MOCK_SETTINGS,
+  defaultMockSecondsFor,
+  defaultMockSettingsFor,
+  encodeMockSettings,
+  limitOf,
+  parseCount,
+  parseMockSettings,
+  parseSeconds,
+} from '../src/features/exam/options.ts';
 
 const q = (id: string, answer: string[] = ['B'], rev = 1, answerRev = 1): HandoutQuestionSnapshot => ({
   id,
@@ -258,6 +267,98 @@ describe('sets 與 stats', () => {
     expect(isSetId('d1s10')).toBe(true);
   });
 
+  it('分類題組（g1）：講義依類內的順序、段依原順序；沒有分類的題庫與不存在的類回 null', () => {
+    const none = { wrongIds: new Set<string>(), unsureIds: new Set<string>() };
+    const deck = (id: string, order: number, questionIds: string[]) => ({
+      id,
+      order,
+      code: `1-${order}`,
+      title: `講義${order}`,
+      questionCount: questionIds.length,
+      sections: [{ id: `${id}s1`, title: '整份', questionIds }],
+      file: `content/zh-TW/handout_${id}.x.json`,
+    });
+    const grouped: HandoutManifestEntry = {
+      ...index,
+      id: 'final',
+      questionCount: 4,
+      decks: [deck('d1', 1, ['hq_g1111111']), deck('d2', 2, ['hq_g2222221', 'hq_g2222222']), deck('d3', 3, ['hq_g3333331'])],
+      groups: [
+        { id: 'g1', title: '籌資', deckIds: ['d3', 'd1'], questionCount: 2 },
+        { id: 'g2', title: '進貨', deckIds: ['d2'], questionCount: 2 },
+      ],
+    };
+    expect(isSetId('g1')).toBe(true);
+    expect(isSetId('g12')).toBe(true);
+    expect(isSetId('g0')).toBe(false);
+    expect(isSetId('g')).toBe(false);
+    expect(isSetId('g1s1')).toBe(false);
+    expect(isDynamicSet('g1')).toBe(false);
+    // 類內的順序是 deckIds 的順序（d3 在 d1 前面），不是講義編號
+    expect(resolveSet(grouped, 'g1', none)).toMatchObject({
+      kind: 'group',
+      deckIds: ['d3', 'd1'],
+      questionIds: ['hq_g3333331', 'hq_g1111111'],
+      title: '籌資',
+      group: { id: 'g1', title: '籌資' },
+    });
+    expect(resolveSet(grouped, 'g2', none)).toMatchObject({ kind: 'group', deckIds: ['d2'], questionIds: ['hq_g2222221', 'hq_g2222222'], title: '進貨' });
+    expect(resolveSet(grouped, 'g3', none)).toBeNull();
+    // 期中題庫沒有分類：g1 是合法的題組 ID 但找不到
+    expect(resolveSet(index, 'g1', none)).toBeNull();
+    // 分類不影響講義與段的題組
+    expect(resolveSet(grouped, 'd2', none)).toMatchObject({ kind: 'deck', questionIds: ['hq_g2222221', 'hq_g2222222'] });
+  });
+
+  it('角色題組（r1）：題目是這個角色的、依講義順序（索引裡亂序也一樣），只載有題的講義；沒有角色的題庫與不存在的角色回 null', () => {
+    const none = { wrongIds: new Set<string>(), unsureIds: new Set<string>() };
+    const deck = (id: string, order: number, questionIds: string[]) => ({
+      id,
+      order,
+      code: `1-${order}`,
+      title: `講義${order}`,
+      questionCount: questionIds.length,
+      sections: [{ id: `${id}s1`, title: '整份', questionIds }],
+      file: `content/zh-TW/handout_${id}.x.json`,
+    });
+    const withRoles: HandoutManifestEntry = {
+      ...index,
+      id: 'final',
+      questionCount: 5,
+      decks: [deck('d1', 1, ['hq_r1111111', 'hq_r1111112']), deck('d2', 2, ['hq_r2222221', 'hq_r2222222']), deck('d3', 3, ['hq_r3333331'])],
+      roles: [
+        // 故意亂序：題組要照講義順序回來
+        { id: 'r1', title: '股東', questionIds: ['hq_r3333331', 'hq_r1111112', 'hq_r2222221'] },
+        { id: 'r2', title: '銀行', questionIds: ['hq_r2222222', 'hq_r1111111'] },
+      ],
+    };
+    expect(isSetId('r1')).toBe(true);
+    expect(isSetId('r12')).toBe(true);
+    expect(isSetId('r0')).toBe(false);
+    expect(isSetId('r')).toBe(false);
+    expect(isSetId('r1s1')).toBe(false);
+    expect(isDynamicSet('r1')).toBe(false);
+    expect(resolveSet(withRoles, 'r1', none)).toMatchObject({
+      kind: 'role',
+      deckIds: ['d1', 'd2', 'd3'],
+      questionIds: ['hq_r1111112', 'hq_r2222221', 'hq_r3333331'],
+      title: '股東',
+      role: { id: 'r1', title: '股東' },
+    });
+    // 第三份講義沒有 r2 的題：不載
+    expect(resolveSet(withRoles, 'r2', none)).toMatchObject({
+      kind: 'role',
+      deckIds: ['d1', 'd2'],
+      questionIds: ['hq_r1111111', 'hq_r2222222'],
+      title: '銀行',
+    });
+    expect(resolveSet(withRoles, 'r3', none)).toBeNull();
+    // 期中題庫沒有角色：r1 是合法的題組 ID 但找不到
+    expect(resolveSet(index, 'r1', none)).toBeNull();
+    // 角色不影響講義的題組
+    expect(resolveSet(withRoles, 'd2', none)).toMatchObject({ kind: 'deck', questionIds: ['hq_r2222221', 'hq_r2222222'] });
+  });
+
   it('會變動的題組只有錯過的與不熟的：每次進來都重新出題；其他題組沿用存下來的一輪', () => {
     expect(['wrong', 'unsure'].map(isDynamicSet)).toEqual([true, true]);
     expect(['all', 'd1', 'd1s2', 'formula:fm_abcdefgh', 'mock'].map(isDynamicSet)).toEqual([false, false, false, false, false]);
@@ -449,5 +550,23 @@ describe('模擬考（run.ts 的 mock 模式）', () => {
     expect(parseMockSettings('teacher|7|x')).toEqual(DEFAULT_MOCK_SETTINGS);
     expect(encodeMockSettings({ scope: 'd3', count: 50, seconds: 90 })).toBe('d3|50|90');
     expect(parseMockSettings(encodeMockSettings({ scope: 'all', count: 100, seconds: 45 }))).toEqual({ scope: 'all', count: 100, seconds: 45 });
+  });
+
+  it('每題秒數的預設依題庫（2026-11-29）：期末考 90 秒、其他 60 秒；存過的設定照舊，只有沒存或讀不懂時才用題庫的預設', () => {
+    expect(defaultMockSecondsFor('midterm')).toBe(60);
+    expect(defaultMockSecondsFor('final')).toBe(90);
+    expect(defaultMockSecondsFor('whatever')).toBe(60);
+    expect(defaultMockSettingsFor('final')).toEqual({ scope: 'all', count: 40, seconds: 90 });
+    expect(defaultMockSettingsFor('midterm')).toEqual(DEFAULT_MOCK_SETTINGS);
+    // 沒存過
+    expect(parseMockSettings(null, 'final')).toEqual({ scope: 'all', count: 40, seconds: 90 });
+    expect(parseMockSettings(null, 'midterm')).toEqual({ scope: 'all', count: 40, seconds: 60 });
+    expect(parseMockSettings(undefined)).toEqual(DEFAULT_MOCK_SETTINGS);
+    // 存過的照舊讀自己的（期末考存 60 還是 60、存 0 是不限時）
+    expect(parseMockSettings('d3|50|60', 'final')).toEqual({ scope: 'd3', count: 50, seconds: 60 });
+    expect(parseMockSettings('all|40|0', 'final')).toEqual({ scope: 'all', count: 40, seconds: 0 });
+    // 秒數欄讀不懂才退回題庫的預設；其他欄位不受影響
+    expect(parseMockSettings('d3|50|x', 'final')).toEqual({ scope: 'd3', count: 50, seconds: 90 });
+    expect(parseMockSettings('d3|50', 'final')).toEqual({ scope: 'd3', count: 50, seconds: 90 });
   });
 });

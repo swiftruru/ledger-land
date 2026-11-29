@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { allEntityIds, currentLockItems, normaliseLock, nextLock } from '../lib/content-lock.mjs';
 import { parseBundle, runAccountingChecks, runFormulaChecks } from '../lib/content-rules.mjs';
-import { buildSnapshot, deckCodeOfVersion, formulaSnapshots } from '../lib/content-snapshot.mjs';
+import { buildSnapshot, deckCodeOfVersion, formulaSnapshots, handoutForFormulas } from '../lib/content-snapshot.mjs';
 import { runTextChecks } from '../lib/content-text.mjs';
 import { bundleWith, term } from './fixtures.ts';
 
@@ -119,6 +119,7 @@ describe('快照裡的公式', () => {
   });
   const bank = { id: 'midterm', rev: 1, title: '題庫', questions: [question('hq_aaaaaaa1', 'd1', 'd1s1', 3), question('hq_aaaaaaa3', 'd3', 'd3s1', 4)] };
   const handout = {
+    id: 'midterm',
     decks,
     bank,
     resolvedLinks: [
@@ -178,7 +179,17 @@ describe('快照裡的公式', () => {
     expect(bare!.detail.sources).toEqual([]);
     expect(bare!.index.questionIds).toEqual([]);
   });
-  it('buildSnapshot：每個語系一份索引與一份完整內容，草稿不進，下架的成墓碑', () => {
+  it('handoutForFormulas：挑有公式對照的那個題庫（resolvedLinks 或 links.links 非空），都沒有就第一個，沒有題庫是 null', () => {
+    const bare = { id: 'final', decks, bank: { ...bank, id: 'final', questions: [] }, links: { links: [] }, resolvedLinks: [] };
+    expect(handoutForFormulas([bare, handout])?.id).toBe('midterm');
+    expect(handoutForFormulas([handout, bare])?.id).toBe('midterm');
+    expect(handoutForFormulas([bare, { ...bare, id: 'quiz', links: { links: [{}] } }])?.id).toBe('quiz');
+    expect(handoutForFormulas([bare])?.id).toBe('final');
+    expect(handoutForFormulas([])).toBeNull();
+    expect(handoutForFormulas(null)).toBeNull();
+    expect(handoutForFormulas(undefined)).toBeNull();
+  });
+  it('buildSnapshot：每個語系一份索引與一份完整內容，草稿不進，下架的成墓碑；講義檔名帶題庫 ID', () => {
     const parsed = parseBundle(
       bundle([
         formula('fm_f0rm0001'),
@@ -198,9 +209,31 @@ describe('快照裡的公式', () => {
       parsed,
       acct.compiled,
       { contentVersion: 1, items: [] },
-      { builtAt: '2026-11-07T00:00:00Z', handout, ratios },
+      { builtAt: '2026-11-07T00:00:00Z', handouts: [handout], ratios },
     );
     expect(counts.formulas).toBe(1);
+    expect(manifest.handouts).toHaveLength(1);
+    expect(manifest.handouts![0].id).toBe('midterm');
+    expect(manifest.handouts![0].decks.map((d: { file: string }) => d.file)).toEqual([
+      expect.stringMatching(/^content\/zh-TW\/handout_midterm_d1\.[0-9a-f]{6}\.json$/),
+      expect.stringMatching(/^content\/zh-TW\/handout_midterm_d3\.[0-9a-f]{6}\.json$/),
+    ]);
+    expect(manifest.handouts![0].review.file).toMatch(/^content\/zh-TW\/handout_midterm_review\.[0-9a-f]{6}\.json$/);
+    const index0 = JSON.parse(files.get(manifest.formulaIndex['zh-TW'].replace(/^content\//, ''))!);
+    expect(index0[0].questionIds).toEqual(['hq_aaaaaaa3', 'hq_aaaaaaa1']);
+    // 兩個題庫：公式對照用有對照的那一個，講義檔各自帶題庫 ID；沒有題庫就沒有 handouts
+    const second = { id: 'final', decks, bank: { ...bank, id: 'final', questions: [] }, links: { links: [] }, resolvedLinks: [] };
+    const two = buildSnapshot(
+      parsed,
+      acct.compiled,
+      { contentVersion: 1, items: [] },
+      { builtAt: '2026-11-07T00:00:00Z', handouts: [second, handout], ratios },
+    );
+    expect(two.manifest.handouts!.map((h: { id: string }) => h.id)).toEqual(['final', 'midterm']);
+    expect(two.manifest.handouts![0].decks[0].file).toMatch(/handout_final_d1\./);
+    expect(JSON.parse(two.files.get(two.manifest.formulaIndex['zh-TW'].replace(/^content\//, ''))!)[0].questionIds).toEqual(['hq_aaaaaaa3', 'hq_aaaaaaa1']);
+    const none = buildSnapshot(parsed, acct.compiled, { contentVersion: 1, items: [] }, { builtAt: '2026-11-07T00:00:00Z', handouts: [], ratios });
+    expect(none.manifest).not.toHaveProperty('handouts');
     const index = JSON.parse(files.get(manifest.formulaIndex['zh-TW'].replace(/^content\//, ''))!);
     expect(index.map((f: { id: string; label: string; aliases: string[] }) => [f.id, f.label, f.aliases])).toEqual([
       ['fm_f0rm0001', termById(parsed, 'tm_f0rm0001')['zh-TW'], []],
