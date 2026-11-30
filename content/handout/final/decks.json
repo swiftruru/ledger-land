@@ -581,7 +581,10 @@
   "groups": [
     {
       "id": "g1",
-      "title": "籌資與還款",
+      "title": {
+        "zh-TW": "籌資與還款",
+        "en": "Financing and repayment"
+      },
       "decks": [
         "d1",
         "d8",
@@ -590,7 +593,10 @@
     },
     {
       "id": "g2",
-      "title": "設立與購置資產",
+      "title": {
+        "zh-TW": "設立與購置資產",
+        "en": "Set-up and asset purchases"
+      },
       "decks": [
         "d2",
         "d3",
@@ -599,7 +605,10 @@
     },
     {
       "id": "g3",
-      "title": "進貨與銷貨",
+      "title": {
+        "zh-TW": "進貨與銷貨",
+        "en": "Purchases and sales"
+      },
       "decks": [
         "d6",
         "d7",
@@ -609,7 +618,10 @@
     },
     {
       "id": "g4",
-      "title": "收付帳款",
+      "title": {
+        "zh-TW": "收付帳款",
+        "en": "Settling receivables and payables"
+      },
       "decks": [
         "d11",
         "d12"
@@ -617,7 +629,10 @@
     },
     {
       "id": "g5",
-      "title": "費用支出",
+      "title": {
+        "zh-TW": "費用支出",
+        "en": "Expenses"
+      },
       "decks": [
         "d4",
         "d13",
@@ -626,7 +641,10 @@
     },
     {
       "id": "g6",
-      "title": "期末盤點、折舊與稅",
+      "title": {
+        "zh-TW": "期末盤點、折舊與稅",
+        "en": "Year-end count, depreciation and tax"
+      },
       "decks": [
         "d16",
         "d17",
@@ -635,7 +653,10 @@
     },
     {
       "id": "g7",
-      "title": "期中考複習",
+      "title": {
+        "zh-TW": "期中考複習",
+        "en": "Midterm review"
+      },
       "decks": [
         "d19",
         "d20"
@@ -645,7 +666,10 @@
   "roles": [
     {
       "id": "r1",
-      "title": "股東與投資人",
+      "title": {
+        "zh-TW": "股東與投資人",
+        "en": "Shareholders and investors"
+      },
       "keywords": [
         "股東",
         "投資人",
@@ -655,7 +679,10 @@
     },
     {
       "id": "r2",
-      "title": "銀行與債權人",
+      "title": {
+        "zh-TW": "銀行與債權人",
+        "en": "Banks and creditors"
+      },
       "keywords": [
         "銀行",
         "債權人",
@@ -664,7 +691,10 @@
     },
     {
       "id": "r3",
-      "title": "管理階層與財務主管",
+      "title": {
+        "zh-TW": "管理階層與財務主管",
+        "en": "Management and finance officers"
+      },
       "keywords": [
         "管理階層",
         "管理層",
@@ -676,7 +706,10 @@
     },
     {
       "id": "r4",
-      "title": "稅務機關",
+      "title": {
+        "zh-TW": "稅務機關",
+        "en": "Tax authority"
+      },
       "keywords": [
         "稅務",
         "稅捐",
@@ -685,7 +718,10 @@
     },
     {
       "id": "r5",
-      "title": "供應商、會計師與分析師",
+      "title": {
+        "zh-TW": "供應商、會計師與分析師",
+        "en": "Suppliers, accountants and analysts"
+      },
       "keywords": [
         "供應商",
         "外包廠商",
