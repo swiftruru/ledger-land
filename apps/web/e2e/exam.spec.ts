@@ -1588,7 +1588,10 @@ test.describe('期中考苦練', () => {
 // 期末考苦練特有的介面（2026-11-29，使用者在手機寬度走過一輪後挑出來的四件事）：這個題庫 18 份講義加期中考兩份考卷（2026-11-30）、每份只有一段、題目很長
 test.describe('期末考苦練的介面', () => {
   const FINAL = '/exam/final';
-  const scopeGroup = (page: Page) => page.getByRole('radiogroup', { name: '範圍' });
+  // exact：名稱比對是子字串，「範圍」會比中「範圍種類」（2026-11-30）
+  const scopeGroup = (page: Page) => page.getByRole('radiogroup', { name: '範圍', exact: true });
+  /** 範圍種類（2026-11-30）：期末題庫有分類與角色，先選種類再選哪一個 */
+  const scopeKind = (page: Page) => page.getByRole('radiogroup', { name: '範圍種類' });
   /** 排成格子時的欄數（一列放得下是 0） */
   const columnsOf = (group: ReturnType<Page['getByRole']>) =>
     group.evaluate((el) => (el.classList.contains('ll-seg--stack') ? getComputedStyle(el).gridTemplateColumns.split(' ').length : 0));
@@ -1610,11 +1613,16 @@ test.describe('期末考苦練的介面', () => {
     // 40 題乘 90 秒是 60 分
     await expect(page.getByTestId('exam-mock-plan')).toHaveText('共 40 題，限時 60 分 0 秒，時間到自動交卷。');
     await expect(page.getByRole('radiogroup', { name: '每題時間' }).getByRole('radio', { name: '90 秒' })).toBeChecked();
-    await expect(scopeGroup(page).getByRole('radio')).toHaveCount(21);
+    // 範圍先選種類（2026-11-30）：預設全部講義，沒有第二層；選「各份講義」才有 20 顆編號膠囊（18 份講義加 2 份考卷；「全部講義」在種類那一層）
+    await expect(scopeKind(page).getByRole('radio', { name: '全部講義' })).toBeChecked();
+    await expect(scopeGroup(page)).toHaveCount(0);
+    await scopeKind(page).getByRole('radio', { name: '各份講義' }).click();
+    await expect(scopeGroup(page).getByRole('radio')).toHaveCount(20);
     await expect.poll(() => columnsOf(scopeGroup(page)), { timeout: 5000 }).toBeGreaterThanOrEqual(3);
-    expect(await columnsOf(scopeGroup(page))).toBeLessThan(21);
+    expect(await columnsOf(scopeGroup(page))).toBeLessThan(20);
     expect(await fitsParent(scopeGroup(page))).toBe(true);
-    await expect(page.getByTestId('exam-mock-scope-name')).toHaveCount(0);
+    // 切到「各份講義」預設選第一份；再點講義 9
+    await expect(scopeGroup(page).getByRole('radio', { name: `講義 ${idx.decks.find((d) => d.id === 'd1')!.code}`, exact: true })).toBeChecked();
     await scopeGroup(page)
       .getByRole('radio', { name: `講義 ${d9.code}` })
       .click();
@@ -1636,13 +1644,82 @@ test.describe('期末考苦練的介面', () => {
     await expect(filter.getByRole('radio')).toHaveCount(21);
     await expect.poll(() => columnsOf(filter), { timeout: 5000 }).toBeGreaterThanOrEqual(3);
     expect(await fitsParent(filter)).toBe(true);
-    // 期中考三份：範圍一列放得下，沒有變成格子
+    // 期中考三份：沒有範圍種類，範圍一列放得下，沒有變成格子
     await page.goto(`${EXAM}/mock/`);
     await waitForApp(page);
+    await expect(scopeKind(page)).toHaveCount(0);
     await expect(scopeGroup(page).getByRole('radio')).toHaveCount(4);
     await expect(page.getByTestId('exam-mock-plan')).toHaveText('共 40 題，限時 40 分 0 秒，時間到自動交卷。');
     await new Promise((r) => setTimeout(r, 300));
     expect(await columnsOf(scopeGroup(page))).toBe(0);
+  });
+
+  test('模擬考的範圍種類（2026-11-30）：依分類七顆名稱膠囊、選一類寫名稱與題數；依角色五顆、限時是題數乘秒數；開始後有題；重新整理後種類與範圍都還在；期中考沒有範圍種類', async ({
+    page,
+    request,
+  }) => {
+    const idx = await index(request, 'final');
+    const groups = idx.groups!;
+    const roles = idx.roles!;
+    expect(groups).toHaveLength(7);
+    expect(roles).toHaveLength(5);
+    const g4 = groups.find((g) => g.id === 'g4')!;
+    const r4 = roles.find((r) => r.id === 'r4')!;
+    expect(g4.questionCount).toBe(15);
+    expect(r4.questionIds).toHaveLength(12);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await clearAll(page);
+    await page.goto(`${FINAL}/mock/`);
+    await waitForApp(page);
+    await expect(page.getByTestId('exam-mock-setup')).toBeVisible();
+    // 四種：全部講義、依分類、依角色、各份講義；預設全部講義，沒有第二層與名稱行
+    await expect(scopeKind(page).getByRole('radio')).toHaveText(['全部講義', '依分類', '依角色', '各份講義']);
+    await expect(scopeKind(page).getByRole('radio', { name: '全部講義' })).toBeChecked();
+    await expect(scopeGroup(page)).toHaveCount(0);
+    await expect(page.getByTestId('exam-mock-scope-name')).toHaveCount(0);
+    // 依分類：七顆、文字是 manifest 的中文名；預設第一類，名稱行寫它的名字
+    await scopeKind(page).getByRole('radio', { name: '依分類' }).click();
+    await expect(scopeGroup(page).getByRole('radio')).toHaveText(groups.map((g) => g.title['zh-TW']));
+    await expect(scopeGroup(page).getByRole('radio', { name: groups[0]!.title['zh-TW'] })).toBeChecked();
+    await expect(page.getByTestId('exam-mock-scope-name')).toHaveText(groups[0]!.title['zh-TW']);
+    expect(await fitsParent(scopeGroup(page))).toBe(true);
+    // 選「收付帳款」（15 題）：名稱行是它的名字、題數是整類（40 題的選項超過就抽全類）
+    await scopeGroup(page).getByRole('radio', { name: g4.title['zh-TW'] }).click();
+    await expect(page.getByTestId('exam-mock-scope-name')).toHaveText(g4.title['zh-TW']);
+    await expect(page.getByTestId('exam-mock-plan')).toContainText('共 15 題');
+    // 依角色：五顆；選稅務機關（12 題）：名稱行寫「角色：稅務機關」、限時 12 乘 90 秒
+    await scopeKind(page).getByRole('radio', { name: '依角色' }).click();
+    await expect(scopeGroup(page).getByRole('radio')).toHaveText(roles.map((r) => r.title['zh-TW']));
+    await expect(scopeGroup(page).getByRole('radio', { name: roles[0]!.title['zh-TW'] })).toBeChecked();
+    await scopeGroup(page).getByRole('radio', { name: r4.title['zh-TW'] }).click();
+    await expect(page.getByTestId('exam-mock-scope-name')).toHaveText(`角色：${r4.title['zh-TW']}`);
+    await expect(page.getByTestId('exam-mock-plan')).toHaveText('共 12 題，限時 18 分 0 秒，時間到自動交卷。');
+    // 切回全部講義：第二層與名稱行都不見，題數回到 40
+    await scopeKind(page).getByRole('radio', { name: '全部講義' }).click();
+    await expect(scopeGroup(page)).toHaveCount(0);
+    await expect(page.getByTestId('exam-mock-scope-name')).toHaveCount(0);
+    await expect(page.getByTestId('exam-mock-plan')).toContainText('共 40 題');
+    // 再選回稅務機關、開始：第一題存在、題號列寫 12 題
+    await scopeKind(page).getByRole('radio', { name: '依角色' }).click();
+    await scopeGroup(page).getByRole('radio', { name: r4.title['zh-TW'] }).click();
+    await page.getByTestId('exam-mock-start').click();
+    await expect(card(page)).toBeVisible();
+    await expect(card(page)).toContainText('第 1 題，共 12 題');
+    // 重新進來（接續中）放棄回設定：存的設定是 r4，種類與範圍都還在
+    await page.goto(`${FINAL}/mock/`);
+    await waitForApp(page);
+    await page.getByTestId('exam-mock-abandon').click();
+    await expect(page.getByTestId('exam-mock-setup')).toBeVisible();
+    await expect(scopeKind(page).getByRole('radio', { name: '依角色' })).toBeChecked();
+    await expect(scopeGroup(page).getByRole('radio', { name: r4.title['zh-TW'] })).toBeChecked();
+    await expect(page.getByTestId('exam-mock-scope-name')).toHaveText(`角色：${r4.title['zh-TW']}`);
+    // 期中考：沒有範圍種類，仍是一個「範圍」四顆
+    await page.goto(`${EXAM}/mock/`);
+    await waitForApp(page);
+    await expect(page.getByTestId('exam-mock-setup')).toBeVisible();
+    await expect(scopeKind(page)).toHaveCount(0);
+    await expect(scopeGroup(page).getByRole('radio')).toHaveCount(4);
+    await expect(scopeGroup(page).getByRole('radio', { name: '全部講義' })).toBeChecked();
   });
 
   test('講義用名稱稱呼：首頁依交易分六類、練整類、練習頁的標題是編號加名稱、只有一段的講義不列各段、回饋寫出正解全文、最需要加強的地方寫講義名稱而不是段名、閱讀頁的來源列', async ({
@@ -1803,16 +1880,17 @@ test.describe('期末考苦練的介面', () => {
     await expect(source).toContainText('第 1 題');
     await expect(source).not.toContainText('講義');
     await expect(source).not.toContainText('頁');
-    // 模擬考：膠囊寫卷別、排在講義後面；可讀名稱是考卷的名稱；選了之後下面寫的也是名稱
+    // 模擬考（範圍種類選「各份講義」，2026-11-30）：膠囊寫卷別、排在講義後面；可讀名稱是考卷的名稱；選了之後下面寫的也是名稱
     await page.goto(`${FINAL}/mock/`);
     await waitForApp(page);
+    await scopeKind(page).getByRole('radio', { name: '各份講義' }).click();
     const radios = scopeGroup(page).getByRole('radio');
-    await expect(radios).toHaveCount(decks.length + 1);
+    await expect(radios).toHaveCount(decks.length);
     for (const [i, p] of papers.entries()) {
-      await expect(radios.nth(handoutCount + 1 + i)).toHaveText(p.code);
-      await expect(radios.nth(handoutCount + 1 + i)).toHaveAccessibleName(p.title);
+      await expect(radios.nth(handoutCount + i)).toHaveText(p.code);
+      await expect(radios.nth(handoutCount + i)).toHaveAccessibleName(p.title);
     }
-    await radios.nth(handoutCount + 1).click();
+    await radios.nth(handoutCount).click();
     await expect(page.getByTestId('exam-mock-scope-name')).toHaveText(a.title);
     await expect(page.getByTestId('exam-mock-scope-name')).not.toContainText('講義');
   });

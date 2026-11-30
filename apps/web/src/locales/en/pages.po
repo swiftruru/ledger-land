@@ -520,6 +520,12 @@ msgstr "e.g. ROE, turnover, profit"
 msgid "exam.browse.find.placeholder"
 msgstr "For example: 毛利率, 存貨"
 
+#. 模擬考範圍種類：挑一類交易（期末題庫的七類）
+#. js-lingui-explicit-id
+#: src/pages/ExamMock.tsx
+msgid "exam.mock.scopeKind.group"
+msgstr "By category"
+
 #. 苦練首頁：分類卡上面的標題（期末考的講義依交易性質分成六類，加上期中考複習一類）
 #. js-lingui-explicit-id
 #: src/pages/Exam.tsx
@@ -531,6 +537,12 @@ msgstr "Practise by category"
 #: src/pages/ExamTeacher.tsx
 msgid "exam.teacher.filter"
 msgstr "Filter by reason"
+
+#. 模擬考範圍種類：挑一個利害關係人角色（期末題庫的五個角色）
+#. js-lingui-explicit-id
+#: src/pages/ExamMock.tsx
+msgid "exam.mock.scopeKind.role"
+msgstr "By role"
 
 #. 苦練首頁：角色卡上面的標題（期末考的題依利害關係人分五個角色）
 #. js-lingui-explicit-id
@@ -719,6 +731,12 @@ msgstr "Mark everything unread"
 #: src/pages/ExamRun.tsx
 msgid "exam.summary.perfect"
 msgstr "All correct"
+
+#. 模擬考範圍種類：全部講義（不分類、不分角色）
+#. js-lingui-explicit-id
+#: src/pages/ExamMock.tsx
+msgid "exam.mock.scopeKind.all"
+msgstr "All handouts"
 
 #. 模擬考範圍：這個題庫的全部講義
 #. js-lingui-explicit-id
@@ -1103,6 +1121,12 @@ msgstr "Papers"
 #. js-lingui-explicit-id
 #: src/pages/Exam.tsx
 msgid "exam.decks.title"
+msgstr "By handout"
+
+#. 模擬考範圍種類：挑一份講義或考卷
+#. js-lingui-explicit-id
+#: src/pages/ExamMock.tsx
+msgid "exam.mock.scopeKind.deck"
 msgstr "By handout"
 
 #. 講義卡的展開列：列出這份講義的各段
@@ -2989,10 +3013,17 @@ msgid "stack.node.pnpm.role"
 msgstr "Manages packages. Only versions published at least two weeks ago are used, and every exception is written down."
 
 #. 模擬考設定：要考哪些講義
+#. 模擬考設定：要考哪些講義
 #. js-lingui-explicit-id
 #: src/pages/ExamMock.tsx
 msgid "exam.mock.scope"
 msgstr "Scope"
+
+#. 模擬考設定：範圍要怎麼挑（全部、依分類、依角色、各份講義）
+#. js-lingui-explicit-id
+#: src/pages/ExamMock.tsx
+msgid "exam.mock.scopeKind"
+msgstr "Scope type"
 
 #. 徽章格的狀態：精通
 #. js-lingui-explicit-id
@@ -3307,6 +3338,12 @@ msgstr "Replace: everything except preferences such as language and timer, favou
 #: src/pages/Backup.tsx
 msgid "backup.preview.replaceButton"
 msgstr "Replace current progress"
+
+#. 模擬考範圍是一個角色時下面寫的名稱；title 是角色名稱（已依語系）
+#. js-lingui-explicit-id
+#: src/pages/ExamMock.tsx
+msgid "exam.mock.scopeRole"
+msgstr "Role: {title}"
 
 #. 練習頁的標題：一個利害關係人角色的全部題；<0> 包住的 label 是角色名稱（已依語系）
 #. js-lingui-explicit-id

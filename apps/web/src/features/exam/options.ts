@@ -41,7 +41,7 @@ export function parseSeconds(raw: string | null | undefined, fallback: SecondsOp
   return SECONDS_OPTIONS.find((s) => s === n) ?? fallback;
 }
 
-/** 模擬考的設定：範圍是 all 或講義 ID */
+/** 模擬考的設定：範圍是 all、講義 ID（d1）、分類 ID（g1）或角色 ID（r1）；分類與角色只有期末題庫有（2026-11-30，mock-scope.ts） */
 export interface MockSettings {
   scope: string;
   count: MockCountOption;
@@ -58,7 +58,7 @@ export function parseMockSettings(raw: string | null | undefined, bank?: string)
   const fallback = bank === undefined ? DEFAULT_MOCK_SETTINGS : defaultMockSettingsFor(bank);
   const [scope, count, seconds] = (raw ?? '').split('|');
   return {
-    scope: scope && /^(all|d[1-9]\d*)$/.test(scope) ? scope : fallback.scope,
+    scope: scope && /^(all|[dgr][1-9]\d*)$/.test(scope) ? scope : fallback.scope,
     count: parseMockCount(count, fallback.count),
     seconds: parseSeconds(seconds, fallback.seconds),
   };

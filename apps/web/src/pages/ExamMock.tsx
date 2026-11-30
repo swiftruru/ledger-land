@@ -1,5 +1,5 @@
 // 模擬考（M4c 第二批的第二次交付，2026-11-05；02 第 1.1 節）：/exam/<題庫>/mock/，同一條路由三個畫面，由 ledgerland-exam 裡鍵是 mock（其他題庫是 <題庫>:mock，features/exam/bank.ts）的那一輪決定。
-// 設定：範圍（全部或一份講義）、題數（40、50、100；維護者 2026-11-07 的決定）、每題秒數（不限時、45、60、90；維護者的決定：由學生在開頭自己選），選的存在裝置上。
+// 設定：範圍（全部、一份講義；期末題庫另可選一類或一個角色，先選範圍種類再選哪一個，2026-11-30，features/exam/mock-scope.ts）、題數（40、50、100；維護者 2026-11-07 的決定）、每題秒數（不限時、45、60、90；維護者的決定：由學生在開頭自己選），選的存在裝置上。
 // 作答：隨機抽題，不顯示對錯、沒有回饋，可以上一題、下一題與改選；限時的場次題號列右邊倒數，時間照牆上的鐘走（離開頁面不暫停），時間到自動交卷。
 // 交卷後：成績、用時、未作答題數，逐題可展開看我選的、正解與解析（HandoutQuestionReadout）。作答算進同一份紀錄（錯過的題、熟練），
 // 沒選的題算錯但不寫進紀錄。成績留到下一場開始或按「換設定」為止。noindex，作答中不跳更新提示。
@@ -29,6 +29,7 @@ import { ExamBadgeToast } from '../features/badges/ExamBadgeToast.tsx';
 import { bankStates, runKey } from '../features/exam/bank.ts';
 import { useBankText } from '../features/exam/bank-text.ts';
 import { deckCodeLabel } from '../features/exam/deck-label.ts';
+import { firstMockScopeOf, isMockScope, mockScopeIds, mockScopeKind, mockScopeKinds, type MockScopeKind } from '../features/exam/mock-scope.ts';
 import { getExamDb, nextState, type QuestionState } from '../features/exam/db.ts';
 import { HandoutQuestionCard } from '../features/exam/HandoutQuestionCard.tsx';
 import { HandoutQuestionReadout } from '../features/exam/HandoutQuestionReadout.tsx';
@@ -65,7 +66,7 @@ import {
 } from '../features/exam/run.ts';
 import { useExamBank } from '../features/exam/useExamBank.ts';
 import { FormulaPills, useFormulasOfQuestions } from '../features/formulas/FormulaPills.tsx';
-import { loadHandoutDeck, loadHandoutIndex, type HandoutManifestEntry, type HandoutQuestionSnapshot } from '../lib/content.ts';
+import { loadHandoutDeck, loadHandoutIndex, titleIn, type HandoutManifestEntry, type HandoutQuestionSnapshot } from '../lib/content.ts';
 import { usePageReady } from '../lib/page-ready.tsx';
 import '../styles/exam.css';
 
@@ -249,12 +250,13 @@ function Mock() {
 
   const { index } = view;
   const decks = [...index.decks].sort((a, b) => a.order - b.order);
-  const idsOf = (scope: string): string[] => decks.filter((d) => scope === 'all' || d.id === scope).flatMap((d) => d.sections.flatMap((s) => s.questionIds));
+  const idsOf = (scope: string): string[] => mockScopeIds(index, scope);
   const start = async (wanted: MockSettings) => {
     if (busy) return;
     setBusy(true);
     try {
-      const scope = wanted.scope === 'all' || decks.some((d) => d.id === wanted.scope) ? wanted.scope : 'all';
+      // 存的範圍這個題庫沒有（換過題庫版本、或從別的題庫抄來的鍵）就退回全部
+      const scope = isMockScope(index, wanted.scope) ? wanted.scope : 'all';
       const chosen: MockSettings = { ...wanted, scope };
       writeExamMockSettings(bank, chosen);
       setSettings(chosen);
@@ -300,10 +302,60 @@ function Mock() {
 
   // ---- 設定 ----
   if (view.kind === 'setup') {
-    const total = limitOf(settings.count, idsOf(settings.scope).length);
-    const scopeDeck = decks.find((d) => d.id === settings.scope) ?? null;
+    // 存的範圍這個題庫沒有時，畫面上就當成全部（開始時 start 也會這樣退）
+    const scope = isMockScope(index, settings.scope) ? settings.scope : 'all';
+    const total = limitOf(settings.count, idsOf(scope).length);
+    const scopeDeck = decks.find((d) => d.id === scope) ?? null;
     const scopeDeckCode = scopeDeck ? deckCodeLabel(t, scopeDeck) : null;
+    const scopeGroup = index.groups?.find((g) => g.id === scope) ?? null;
+    const scopeRole = index.roles?.find((r) => r.id === scope) ?? null;
+    /** 選到的角色的名稱（已依語系）；給 exam.mock.scopeRole 當具名參數 title */
+    const title = scopeRole ? titleIn(scopeRole.title, locale) : '';
+    // 範圍種類（2026-11-30）：期末題庫有分類與角色，先選種類再選哪一個；期中題庫只有講義，維持一層
+    const kinds = mockScopeKinds(index);
+    const layered = kinds.length > 2;
+    const kind = mockScopeKind(scope);
+    const kindLabels: Record<MockScopeKind, string> = {
+      all: t({ id: 'exam.mock.scopeKind.all', message: '全部講義', comment: '模擬考範圍種類：全部講義（不分類、不分角色）' }),
+      group: t({ id: 'exam.mock.scopeKind.group', message: '依分類', comment: '模擬考範圍種類：挑一類交易（期末題庫的七類）' }),
+      role: t({ id: 'exam.mock.scopeKind.role', message: '依角色', comment: '模擬考範圍種類：挑一個利害關係人角色（期末題庫的五個角色）' }),
+      deck: t({ id: 'exam.mock.scopeKind.deck', message: '各份講義', comment: '模擬考範圍種類：挑一份講義或考卷' }),
+    };
     const pick = (patch: Partial<MockSettings>) => setSettings((s) => ({ ...s, ...patch }));
+    const deckOptions = decks.map((d) => ({
+      value: d.id,
+      label: <span className="ll-num">{d.code}</span>,
+      ariaLabel: deckCodeLabel(t, d) ?? d.title,
+    }));
+    // 第二層：依種類列出那一種的選項（分類與角色的名稱已依語系；講義是編號膠囊）；全部講義沒有第二層
+    const scopeOptions =
+      kind === 'group'
+        ? (index.groups ?? []).map((g) => ({ value: g.id, label: titleIn(g.title, locale) }))
+        : kind === 'role'
+          ? (index.roles ?? []).map((r) => ({ value: r.id, label: titleIn(r.title, locale) }))
+          : kind === 'deck'
+            ? deckOptions
+            : [];
+    const scopeName = scopeGroup ? (
+      // 分類的名稱已依語系，不標 lang
+      <p className="ll-exam-hero__note" data-testid="exam-mock-scope-name">
+        {titleIn(scopeGroup.title, locale)}
+      </p>
+    ) : scopeRole ? (
+      <p className="ll-exam-hero__note" data-testid="exam-mock-scope-name">
+        {t({ id: 'exam.mock.scopeRole', message: `角色：${title}`, comment: '模擬考範圍是一個角色時下面寫的名稱；title 是角色名稱（已依語系）' })}
+      </p>
+    ) : scopeDeck ? (
+      // 膠囊只有編號：選了一份講義時在下面寫出它的名稱（2026-11-29；期末考 18 份都是一筆交易，光看編號分不出來）
+      <p className="ll-exam-hero__note" data-testid="exam-mock-scope-name">
+        {scopeDeckCode !== null && (
+          <>
+            <span className="ll-num">{scopeDeckCode}</span>{' '}
+          </>
+        )}
+        <span lang="zh-TW">{scopeDeck.title}</span>
+      </p>
+    ) : null;
     return (
       <>
         {topBar}
@@ -316,36 +368,47 @@ function Mock() {
           <h2 id="ll-exam-mock-setup" className="ll-exam-hero__title">
             {t({ id: 'exam.mock.setup', message: '這一場怎麼考', comment: '模擬考設定卡的標題' })}
           </h2>
-          <div className="ll-exam-mock__field">
-            <span id="ll-exam-mock-scope" className="ll-exam-hero__random-label">
-              {t({ id: 'exam.mock.scope', message: '範圍', comment: '模擬考設定：要考哪些講義' })}
-            </span>
-            <Segmented<string>
-              value={settings.scope}
-              labelledBy="ll-exam-mock-scope"
-              onChange={(scope) => pick({ scope })}
-              options={[
-                { value: 'all', label: t({ id: 'exam.mock.scope.allHandouts', message: '全部講義', comment: '模擬考範圍：這個題庫的全部講義' }) },
-                // 膠囊寫編號（考卷是卷別 A、B，排在講義後面）；可讀名稱講義是「講義 N」、考卷是它的名稱（2026-11-30）
-                ...decks.map((d) => ({
-                  value: d.id,
-                  label: <span className="ll-num">{d.code}</span>,
-                  ariaLabel: deckCodeLabel(t, d) ?? d.title,
-                })),
-              ]}
-            />
-            {/* 膠囊只有編號：選了一份講義時在下面寫出它的名稱（2026-11-29；期末考 18 份都是一筆交易，光看編號分不出來） */}
-            {scopeDeck && (
-              <p className="ll-exam-hero__note" data-testid="exam-mock-scope-name">
-                {scopeDeckCode !== null && (
-                  <>
-                    <span className="ll-num">{scopeDeckCode}</span>{' '}
-                  </>
-                )}
-                <span lang="zh-TW">{scopeDeck.title}</span>
-              </p>
-            )}
-          </div>
+          {layered ? (
+            <>
+              <div className="ll-exam-mock__field">
+                <span id="ll-exam-mock-scope-kind" className="ll-exam-hero__random-label">
+                  {t({ id: 'exam.mock.scopeKind', message: '範圍種類', comment: '模擬考設定：範圍要怎麼挑（全部、依分類、依角色、各份講義）' })}
+                </span>
+                <Segmented<MockScopeKind>
+                  value={kind}
+                  labelledBy="ll-exam-mock-scope-kind"
+                  onChange={(k) => pick({ scope: firstMockScopeOf(index, k) })}
+                  options={kinds.map((k) => ({ value: k, label: kindLabels[k] }))}
+                />
+              </div>
+              {kind !== 'all' && (
+                <div className="ll-exam-mock__field">
+                  <span id="ll-exam-mock-scope" className="ll-exam-hero__random-label">
+                    {t({ id: 'exam.mock.scope', message: '範圍', comment: '模擬考設定：要考哪些講義' })}
+                  </span>
+                  <Segmented<string> value={scope} labelledBy="ll-exam-mock-scope" onChange={(v) => pick({ scope: v })} options={scopeOptions} />
+                  {scopeName}
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="ll-exam-mock__field">
+              <span id="ll-exam-mock-scope" className="ll-exam-hero__random-label">
+                {t({ id: 'exam.mock.scope', message: '範圍', comment: '模擬考設定：要考哪些講義' })}
+              </span>
+              <Segmented<string>
+                value={scope}
+                labelledBy="ll-exam-mock-scope"
+                onChange={(v) => pick({ scope: v })}
+                options={[
+                  { value: 'all', label: t({ id: 'exam.mock.scope.allHandouts', message: '全部講義', comment: '模擬考範圍：這個題庫的全部講義' }) },
+                  // 膠囊寫編號（考卷是卷別 A、B，排在講義後面）；可讀名稱講義是「講義 N」、考卷是它的名稱（2026-11-30）
+                  ...deckOptions,
+                ]}
+              />
+              {scopeName}
+            </div>
+          )}
           <div className="ll-exam-mock__field">
             <span id="ll-exam-mock-count" className="ll-exam-hero__random-label">
               {t({ id: 'exam.mock.count', message: '題數', comment: '模擬考設定：抽幾題' })}

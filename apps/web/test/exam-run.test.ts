@@ -557,6 +557,14 @@ describe('模擬考（run.ts 的 mock 模式）', () => {
     expect(parseMockSettings('all|20|45')).toEqual({ scope: 'all', count: DEFAULT_MOCK_SETTINGS.count, seconds: 45 });
     expect(DEFAULT_MOCK_SETTINGS.count).toBe(40);
     expect(parseMockSettings('teacher|7|x')).toEqual(DEFAULT_MOCK_SETTINGS);
+    // 範圍也可以是分類（g1）或角色（r1）（2026-11-30）；段 ID、g0、別的字母都不收
+    expect(parseMockSettings('g4|50|90')).toEqual({ scope: 'g4', count: 50, seconds: 90 });
+    expect(parseMockSettings('r12|40|0')).toEqual({ scope: 'r12', count: 40, seconds: 0 });
+    expect(parseMockSettings('g0|40|0').scope).toBe('all');
+    expect(parseMockSettings('d1s2|40|0').scope).toBe('all');
+    expect(parseMockSettings('s1|40|0').scope).toBe('all');
+    expect(parseMockSettings('wrong|40|0').scope).toBe('all');
+    expect(parseMockSettings(encodeMockSettings({ scope: 'r2', count: 100, seconds: 45 }), 'final')).toEqual({ scope: 'r2', count: 100, seconds: 45 });
     expect(encodeMockSettings({ scope: 'd3', count: 50, seconds: 90 })).toBe('d3|50|90');
     expect(parseMockSettings(encodeMockSettings({ scope: 'all', count: 100, seconds: 45 }))).toEqual({ scope: 'all', count: 100, seconds: 45 });
   });
