@@ -713,12 +713,18 @@ test.describe('期中考苦練', () => {
     const review = (await (await request.get(`/${idx.review.file}`)).json()) as { questions: { exclusion: { reason: string; related: string[] } }[] };
     const byReason = (r: string) => review.questions.filter((q) => q.exclusion.reason === r).length;
     await clearAll(page);
-    await page.goto('/exam/teacher/');
+    // 2026-11-30 起一頁一個題庫：期中考的題在 /exam/teacher/midterm/（/exam/teacher/ 是最新的題庫，在「期末考苦練的介面」那一組測）
+    await page.goto('/exam/teacher/midterm/');
     await waitForApp(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('想請教老師的題目');
-    // 一個題庫一區（2026-11-29）：期中考那一區有自己的標題、統計、篩選與卡片
+    // 期中考那一區有自己的標題、統計、篩選與卡片；這一頁沒有期末考那一區，頁尾有回最新題庫的連結
     const section = page.getByTestId('exam-teacher-bank-midterm');
     await expect(section.locator('h2').first()).toHaveText('期中考苦練');
+    await expect(page.getByTestId('exam-teacher-bank-final')).toHaveCount(0);
+    const backLatest = page.getByTestId('exam-teacher-back-latest').getByRole('link', { name: '回到期末考苦練的題' });
+    await expect(backLatest).toHaveAttribute('href', '/exam/teacher/');
+    await expect(backLatest).toHaveClass(/ll-link/);
+    await expect(page.getByTestId('exam-teacher-other-banks')).toHaveCount(0);
     // 「兩份講義答案不同」這一類沒有題目時（2026-11-06 重新審過後是 0 題），統計與篩選都不列它
     const conflicts = byReason('conflicting_answer');
     await expect(section.getByTestId('exam-teacher-stats-midterm')).toHaveText(
@@ -1994,6 +2000,50 @@ test.describe('期末考苦練的介面', () => {
     await expect(h1).toHaveText(`Role: ${r1.title.en}`);
     await expect(h1.locator('[lang="zh-TW"]')).toHaveCount(0);
     await expect(card(page).getByTestId('exam-role-tag')).toHaveText(r1.title.en);
+  });
+
+  test('問老師頁（2026-11-30 起一頁一個題庫）：/exam/teacher/ 只有期末考那一區、統計句與卡片數跟著資料、頁尾連到期中考的題；不是題庫的 ID 是錯誤狀態，有回去的鍵', async ({
+    page,
+    request,
+  }) => {
+    const idx = await index(request, 'final');
+    const review = (await (await request.get(`/${idx.review.file}`)).json()) as { questions: { exclusion: { reason: string } }[] };
+    await clearAll(page);
+    await page.goto('/exam/teacher/');
+    await waitForApp(page);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('想請教老師的題目');
+    const section = page.getByTestId('exam-teacher-bank-final');
+    await expect(section.locator('h2').first()).toHaveText('期末考苦練');
+    await expect(page.getByTestId('exam-teacher-bank-midterm')).toHaveCount(0);
+    await expect(section.getByTestId('exam-teacher-stats-final')).toContainText(`目前收錄 ${idx.questionCount} 題；有 ${idx.review.excluded} 題我還沒收錄`);
+    // 卡片數跟著資料（財務指標類那一組收在展開列裡，仍在 DOM 裡）；有財務指標類的題時那一列預設收合，點開才看得到
+    await expect(section.getByTestId('exam-teacher-card')).toHaveCount(review.questions.length);
+    const ratio = review.questions.filter((q) => q.exclusion.reason === 'ratio').length;
+    const ratioGroup = section.getByTestId('exam-teacher-ratio-final');
+    await expect(ratioGroup).toHaveCount(ratio > 0 ? 1 : 0);
+    if (ratio > 0) {
+      const ratioCard = ratioGroup.getByTestId('exam-teacher-card').first();
+      await expect(ratioCard).toBeHidden();
+      await ratioGroup.locator('summary').click();
+      await expect(ratioCard).toBeVisible();
+    }
+    // 頁尾：期中考的題在另一頁；沒有「回到」的連結（這一頁就是最新的題庫）
+    const other = page.getByTestId('exam-teacher-other-banks').getByRole('link', { name: '期中考苦練的題在這裡' });
+    await expect(other).toHaveAttribute('href', '/exam/teacher/midterm/');
+    await expect(other).toHaveClass(/ll-link/);
+    await expect(page.getByTestId('exam-teacher-back-latest')).toHaveCount(0);
+    await other.click();
+    await expect(page).toHaveURL(/\/exam\/teacher\/midterm\/$/);
+    await expect(page.getByTestId('exam-teacher-bank-midterm')).toBeVisible();
+    await expect(page.getByTestId('exam-teacher-bank-final')).toHaveCount(0);
+    // 不是題庫的 ID：錯誤狀態，有回最新題庫那一頁的鍵
+    await page.goto('/exam/teacher/nope/');
+    await waitForApp(page);
+    await expect(page.getByText('沒有這個題庫')).toBeVisible();
+    await expect(page.getByTestId('exam-teacher-card')).toHaveCount(0);
+    const back = page.getByTestId('exam-teacher-no-bank-back');
+    await expect(back).toHaveText('回到期末考苦練的題');
+    await expect(back).toHaveAttribute('href', '/exam/teacher/');
   });
 
   test('講義連到實驗室：期末講義的練習頁在題目卡下面有「到實驗室看這筆交易怎麼跑進三張報表」，連到對應故事步的示範模式；考卷與期中講義沒有；點過去是故事步驟頁', async ({

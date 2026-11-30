@@ -502,6 +502,8 @@ export const CASES: readonly PageCase[] = [
     },
   },
   { group: '苦練', name: '老師審核', path: '/exam/teacher/', tablet: true, prepare: (page) => visible(page, 'exam-teacher-card') },
+  // 2026-11-30 起一頁一個題庫：/exam/teacher/ 是最新的題庫（期末考），期中考的在自己的網址
+  { group: '苦練', name: '老師審核（期中考）', path: '/exam/teacher/midterm/', tablet: true, prepare: (page) => visible(page, 'exam-teacher-card') },
   // 第二批（2026-11-05）：背題瀏覽只看第一份講義（整份 300 題掃起來太久）、錯題與不熟的清單（新使用者是空狀態）
   { group: '苦練', name: '背題瀏覽', path: '/exam/midterm/browse/?deck=d1', tablet: true, prepare: (page) => visible(page, 'exam-browse-tools') },
   // 背題瀏覽的搜尋結果（2026-11-06）：比中的字有底色，摘錄是第二行

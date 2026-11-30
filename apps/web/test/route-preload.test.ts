@@ -46,6 +46,8 @@ describe('route-preload.json', () => {
     expect(match('/exam/midterm/mock/')).toBe('src/pages/ExamMock.tsx');
     expect(match('/exam/final/browse/')).toBe('src/pages/ExamBrowse.tsx');
     expect(match('/exam/teacher/')).toBe('src/pages/ExamTeacher.tsx');
+    // 問老師頁的指定題庫（2026-11-30）：要排在 ExamRun 的「題庫／題組」那一列前面，不然會被當成 teacher 題庫的 midterm 題組
+    expect(match('/exam/teacher/midterm/')).toBe('src/pages/ExamTeacher.tsx');
     expect(match('/')).toBeUndefined();
     expect(match('/me/')).toBe('src/pages/Me.tsx');
     expect(match('/level/lv_h2zx7srx/extra/')).toBeUndefined();
