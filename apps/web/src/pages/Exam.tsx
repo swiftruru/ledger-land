@@ -55,7 +55,7 @@ import { allQuestionIds } from '../features/exam/sets.ts';
 import { stageOf, statsOf, unsureIdsOf, wrongStatsOf, type SetStats } from '../features/exam/stats.ts';
 import { recommendedStep, type ExamStep } from '../features/exam/steps.ts';
 import { useExamBank } from '../features/exam/useExamBank.ts';
-import { loadHandoutIndex, type HandoutManifestEntry } from '../lib/content.ts';
+import { loadHandoutIndex, titleIn, type HandoutManifestEntry } from '../lib/content.ts';
 import { usePageReady } from '../lib/page-ready.tsx';
 import '../styles/exam.css';
 
@@ -608,8 +608,8 @@ function BankHome() {
                     comment: '分類卡的小標：這一類有幾份講義、共幾題；數字已格式化',
                   })}
             </p>
-            <h3 id={`ll-exam-group-${g.id}`} className="ll-exam-deck__title" lang="zh-TW">
-              {g.title}
+            <h3 id={`ll-exam-group-${g.id}`} className="ll-exam-deck__title">
+              {titleIn(g.title, locale)}
             </h3>
             <div className="ll-exam-deck__progress">
               <ProgressBar size="sm" value={gs.practised} max={gs.total || 1} />
@@ -722,7 +722,7 @@ function BankHome() {
                     <NavRow
                       key={r.id}
                       icon={<HandshakeIcon />}
-                      title={<span lang="zh-TW">{r.title}</span>}
+                      title={titleIn(r.title, locale)}
                       description={
                         <span className="ll-num" data-testid={`exam-role-count-${r.id}`}>
                           {deckRowCounts(rs)}

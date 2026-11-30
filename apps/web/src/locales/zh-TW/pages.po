@@ -3308,7 +3308,7 @@ msgstr "覆蓋：除了語言、計時這類偏好設定之外，全部（包括
 msgid "backup.preview.replaceButton"
 msgstr "覆蓋現有進度"
 
-#. 練習頁的標題：一個利害關係人角色的全部題；<0> 包住的 label 是角色名稱（只有中文）
+#. 練習頁的標題：一個利害關係人角色的全部題；<0> 包住的 label 是角色名稱（已依語系）
 #. js-lingui-explicit-id
 #: src/pages/ExamRun.tsx
 msgid "exam.set.role"
