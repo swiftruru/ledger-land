@@ -100,10 +100,16 @@ function buildRoutes(locale: Locale): RouteObject[] {
     { path: 'lab/ratios', lazy: lazyPage(() => import('../pages/LabRatios.tsx'), prefetchTermIndex, 'lab'), handle: { layout: 'wide' } satisfies RouteHandle },
     { path: 'review', lazy: lazyPage(() => import('../pages/Review.tsx')), handle: { noindex: true } satisfies RouteHandle },
     // 考試苦練（M4c；2026-11-29 起有題庫層）：/exam/ 是題庫選擇頁（可索引），/exam/<題庫>/ 是題庫首頁（可索引，sitemap 的 handout 種類），
-    // 底下的練習頁、模擬考、清單、紀錄、瀏覽都 noindex；問老師頁讀全部題庫，不進 sitemap、站上沒有連結（只給老師固定連結）。字串都在第二層 catalog
+    // 底下的練習頁、模擬考、清單、紀錄、瀏覽都 noindex；問老師頁不進 sitemap、站上沒有連結（只給老師固定連結）：/exam/teacher/ 是最新的題庫（manifest 順序的最後一個），
+    // /exam/teacher/<題庫>/ 是指定題庫（2026-11-30）。字串都在第二層 catalog
     { path: 'exam', lazy: lazyPage(() => import('../pages/ExamBanks.tsx'), undefined, 'pages'), handle: { layout: 'wide' } satisfies RouteHandle },
     {
       path: 'exam/teacher',
+      lazy: lazyPage(() => import('../pages/ExamTeacher.tsx'), undefined, 'pages'),
+      handle: { noindex: true, layout: 'wide' } satisfies RouteHandle,
+    },
+    {
+      path: 'exam/teacher/:bank',
       lazy: lazyPage(() => import('../pages/ExamTeacher.tsx'), undefined, 'pages'),
       handle: { noindex: true, layout: 'wide' } satisfies RouteHandle,
     },

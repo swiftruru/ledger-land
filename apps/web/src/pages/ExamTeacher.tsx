@@ -1,12 +1,14 @@
 // 想請教老師的題目（M4c，02 第 1.1 節）：/exam/teacher/，不列導覽、不進 sitemap、noindex，只給老師固定連結。
-// 2026-11-29 起一個題庫一區（期中考、期末考…），每一區各自有統計句、依原因的篩選與卡片。列出沒收進苦練區的題（兩份講義答案不同、解析想請教、答案有爭議、
+// 2026-11-30 起一頁一個題庫：/exam/teacher/ 是最新的題庫（manifest 順序的最後一個，不寫死 ID）、/exam/teacher/<題庫>/ 是指定的題庫（不是題庫就是錯誤狀態）；
+// 頁尾放到其他題庫（或回最新題庫）的連結。那一區有自己的統計句、依原因的篩選與卡片。列出沒收進苦練區的題（兩份講義答案不同、解析想請教、答案有爭議、
 // 財務指標類與非解讀類型依老師交代先不收）與照收但想請老師確認的題，每題一張卡：講義與頁次、主題、情境與問題、選項（正解打勾）、解答、解析原文（HandoutQuestionReadout）、
 // 我的想法（沒寫就不畫）。財務指標類那一組預設收合（Disclosure），其他組照常展開。
 // 資料只讀各題庫的 handout_<題庫>_review 那一檔（content.ts 的 loadHandoutReview），不載整份題庫。題目 ID 全站唯一，所以 #hq_… 的錨點不會撞。
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useParams } from 'react-router';
 import { formatNumber, localePath } from '@ledgerland/i18n';
-import { Badge, Card, Disclosure, ErrorState, Segmented, TextLink, TopBar } from '@ledgerland/web-ui';
+import { Badge, Button, Card, Disclosure, ErrorState, Segmented, TextLink, TopBar } from '@ledgerland/web-ui';
 import { useBankTexts } from '../features/exam/bank-text.ts';
 import { HandoutQuestionReadout } from '../features/exam/HandoutQuestionReadout.tsx';
 import {
@@ -28,27 +30,43 @@ interface BankReview {
   index: HandoutManifestEntry;
   review: HandoutReviewFile;
 }
-type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ok'; banks: BankReview[] };
+type State =
+  | { kind: 'loading' }
+  | { kind: 'error' }
+  /** 網址指定的題庫不在 manifest 裡；latest 是最新的題庫（給回去的連結） */
+  | { kind: 'none'; latest: HandoutManifestEntry }
+  /** bank 是這一頁顯示的題庫；latest 是 manifest 順序的最後一個；others 是這一頁沒顯示的其他題庫 */
+  | { kind: 'ok'; bank: BankReview; latest: HandoutManifestEntry; others: HandoutManifestEntry[] };
 
 export default function ExamTeacher() {
   const { t } = useLingui();
   const locale = useLocale();
   const bankText = useBankTexts();
+  /** 網址上的題庫 ID（/exam/teacher/<題庫>/）；沒有就是最新的題庫 */
+  const { bank: bankParam } = useParams();
   const [state, setState] = useState<State>({ kind: 'loading' });
-  /** 每個題庫自己的篩選（沒設過就是全部） */
-  const [filters, setFilters] = useState<Record<string, Filter>>({});
+  const [filter, setFilter] = useState<Filter>('all');
   useEffect(() => {
     let alive = true;
+    setState({ kind: 'loading' });
+    setFilter('all');
     loadHandoutBanks()
-      .then((list) => Promise.all(list.map(async (index) => ({ index, review: await loadHandoutReview(index.id) }))))
+      .then(async (list): Promise<State> => {
+        const latest = list.at(-1);
+        if (latest === undefined) return { kind: 'error' };
+        const index = bankParam === undefined ? latest : list.find((b) => b.id === bankParam);
+        if (index === undefined) return { kind: 'none', latest };
+        const review = await loadHandoutReview(index.id);
+        return { kind: 'ok', bank: { index, review }, latest, others: list.filter((b) => b.id !== index.id) };
+      })
       .then(
-        (banks) => alive && setState(banks.length > 0 ? { kind: 'ok', banks } : { kind: 'error' }),
+        (next) => alive && setState(next),
         () => alive && setState({ kind: 'error' }),
       );
     return () => {
       alive = false;
     };
-  }, []);
+  }, [bankParam]);
   usePageReady(state.kind !== 'loading');
 
   // 這一頁是給老師看的：分類標籤用請教的語氣，只有依老師交代先不收的兩類寫明「先不收」（2026-11-06、2026-11-29）
@@ -77,7 +95,29 @@ export default function ExamTeacher() {
       backShortLabel={t({ id: 'exam.drills.back.short', message: '苦練' })}
     />
   );
+  const teacherHref = (bank?: string) => localePath(locale, bank === undefined ? '/exam/teacher/' : `/exam/teacher/${bank}/`);
+  /** 回最新題庫那一頁的連結文字，例如「回到期末考苦練的題」 */
+  const backToLatest = (latest: HandoutManifestEntry) =>
+    t({
+      id: 'exam.teacher.backToLatest',
+      message: `回到${bankText(latest.id, latest).title}的題`,
+      comment: '給老師的頁面：看指定題庫時，頁尾回到最新題庫那一頁的連結文字；title 是最新題庫的名稱，例如「期末考苦練」',
+    });
   if (state.kind === 'loading') return topBar;
+  if (state.kind === 'none')
+    return (
+      <>
+        {topBar}
+        <ErrorState
+          title={t({ id: 'exam.teacher.noBank', message: '沒有這個題庫', comment: '給老師的頁面：網址的題庫 ID 不在 manifest 裡' })}
+          action={
+            <Button variant="primary" href={teacherHref()} data-testid="exam-teacher-no-bank-back">
+              {backToLatest(state.latest)}
+            </Button>
+          }
+        />
+      </>
+    );
   if (state.kind === 'error')
     return (
       <>
@@ -98,19 +138,40 @@ export default function ExamTeacher() {
             老師好，這一頁整理了我還沒放進苦練區的題目，以及幾題已經放進去、但想請老師幫忙看看的題。題目、選項、解答與解析都是講義原文，我只在每一題下面寫了自己的想法；很可能是我理解得不夠，還請老師指正。這個網址沒有放在網站的任何地方，只給老師。
           </Trans>
         </p>
-        {state.banks.map(({ index, review }) => (
-          <BankSection
-            key={index.id}
-            index={index}
-            review={review}
-            title={bankText(index.id, index).title}
-            filter={filters[index.id] ?? 'all'}
-            onFilter={(f) => setFilters((prev) => ({ ...prev, [index.id]: f }))}
-            reasonLabel={reasonLabel}
-            badgeKind={badgeKind}
-            n={n}
-          />
-        ))}
+        <BankSection
+          key={state.bank.index.id}
+          index={state.bank.index}
+          review={state.bank.review}
+          title={bankText(state.bank.index.id, state.bank.index).title}
+          filter={filter}
+          onFilter={setFilter}
+          reasonLabel={reasonLabel}
+          badgeKind={badgeKind}
+          n={n}
+        />
+        {/* 頁尾：看最新題庫時列其他題庫的連結；看其他題庫時放回最新題庫的連結 */}
+        {state.bank.index.id === state.latest.id ? (
+          state.others.length > 0 && (
+            <p className="ll-exam-hero__note" data-testid="exam-teacher-other-banks">
+              {state.others.map((b, i) => (
+                <span key={b.id}>
+                  {i > 0 && '、'}
+                  <TextLink href={teacherHref(b.id)}>
+                    {t({
+                      id: 'exam.teacher.otherBank',
+                      message: `${bankText(b.id, b).title}的題在這裡`,
+                      comment: '給老師的頁面：頁尾連到另一個題庫那一頁的連結文字；title 是那個題庫的名稱，例如「期中考苦練」',
+                    })}
+                  </TextLink>
+                </span>
+              ))}
+            </p>
+          )
+        ) : (
+          <p className="ll-exam-hero__note" data-testid="exam-teacher-back-latest">
+            <TextLink href={teacherHref()}>{backToLatest(state.latest)}</TextLink>
+          </p>
+        )}
       </div>
     </>
   );

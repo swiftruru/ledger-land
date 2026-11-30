@@ -107,6 +107,13 @@ msgstr "Answered: {0}"
 msgid "exam.teacher.relatedLink"
 msgstr "{0} (answer {1})"
 
+#. 給老師的頁面：頁尾連到另一個題庫那一頁的連結文字；title 是那個題庫的名稱，例如「期中考苦練」
+#. js-lingui-explicit-id
+#. placeholder {0}: bankText(b.id, b).title
+#: src/pages/ExamTeacher.tsx
+msgid "exam.teacher.otherBank"
+msgstr "The {0} questions are here"
+
 #. 統計膠囊上的「已取得／總數」；a、b 已格式化
 #. 統計膠囊上的「已取得／總數」；a、b 已格式化
 #. 統計膠囊上的「已取得／總數」；a、b 已格式化
@@ -1151,6 +1158,13 @@ msgstr "Merge and import"
 #: src/features/credits/StackExplorer.tsx
 msgid "stack.node.vitest.role"
 msgstr "Unit tests, more than two thousand of them; component tests run directly in WebKit."
+
+#. 給老師的頁面：看指定題庫時，頁尾回到最新題庫那一頁的連結文字；title 是最新題庫的名稱，例如「期末考苦練」
+#. js-lingui-explicit-id
+#. placeholder {0}: bankText(latest.id, latest).title
+#: src/pages/ExamTeacher.tsx
+msgid "exam.teacher.backToLatest"
+msgstr "Back to the {0} questions"
 
 #. 沒有專屬文字的題庫，子頁返回按鈕的可讀名稱；title 是題庫在 manifest 裡的名稱
 #. js-lingui-explicit-id
@@ -2442,6 +2456,12 @@ msgstr "There is no such set of questions"
 #: src/pages/Exam.tsx
 #: src/pages/ExamRun.tsx
 msgid "exam.bank.missing"
+msgstr "There is no such bank"
+
+#. 給老師的頁面：網址的題庫 ID 不在 manifest 裡
+#. js-lingui-explicit-id
+#: src/pages/ExamTeacher.tsx
+msgid "exam.teacher.noBank"
 msgstr "There is no such bank"
 
 #. js-lingui-explicit-id
