@@ -37,13 +37,16 @@ interface Deck {
   /** 對到的實驗室故事步（期末 18 份講義，2026-11-29） */
   story?: { id: string; step: string };
 }
+/** 分類與角色的名稱：manifest 裡中英各一份（2026-11-30） */
+type LocalizedTitle = { 'zh-TW': string; en: string };
+
 interface Index {
   questionCount: number;
   decks: Deck[];
   /** 講義的分類（期末題庫才有，2026-11-29） */
-  groups?: { id: string; title: string; deckIds: string[]; questionCount: number }[];
+  groups?: { id: string; title: LocalizedTitle; deckIds: string[]; questionCount: number }[];
   /** 利害關係人的角色（期末題庫才有，2026-11-29） */
-  roles?: { id: string; title: string; questionIds: string[] }[];
+  roles?: { id: string; title: LocalizedTitle; questionIds: string[] }[];
   review: { excluded: number; check: number; file: string };
 }
 interface Question {
@@ -1656,7 +1659,8 @@ test.describe('期末考苦練的介面', () => {
     expect(groups.map((g) => g.id)).toEqual(['g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7']);
     // 第七類是期中考兩份考卷（source csv），80 題
     const g7 = groups[6]!;
-    expect(g7.title).toBe('期中考複習');
+    expect(g7.title['zh-TW']).toBe('期中考複習');
+    expect(g7.title.en).toBe('Midterm review');
     expect(g7.deckIds.map((id) => idx.decks.find((d) => d.id === id)!.source)).toEqual(['csv', 'csv']);
     expect(g7.questionCount).toBe(80);
     expect(groups.flatMap((g) => g.deckIds).sort()).toEqual(idx.decks.map((d) => d.id).sort());
@@ -1674,8 +1678,9 @@ test.describe('期末考苦練的介面', () => {
     await expect(cards).toHaveCount(groups.length);
     for (const [i, g] of groups.entries()) {
       await expect(cards.nth(i)).toHaveAttribute('data-testid', `exam-group-${g.id}`);
-      await expect(cards.nth(i).getByRole('heading', { level: 3 })).toHaveText(g.title);
-      await expect(cards.nth(i).getByRole('heading', { level: 3 })).toHaveAttribute('lang', 'zh-TW');
+      // 名稱已依頁面語系（中英各一份），不再另標 lang
+      await expect(cards.nth(i).getByRole('heading', { level: 3 })).toHaveText(g.title['zh-TW']);
+      await expect(cards.nth(i).getByRole('heading', { level: 3 })).not.toHaveAttribute('lang');
     }
     await expect(page.getByTestId('exam-deck-rows')).toHaveCount(0);
     // 第一類：幾份講義幾題（從 manifest 算）、進度句以整類的題算、「練這一類」連到 /exam/final/g1/
@@ -1707,12 +1712,12 @@ test.describe('期末考苦練的介面', () => {
     await expect(page.getByRole('heading', { level: 2, name: '各份講義' })).toBeVisible();
     await expect(page.getByTestId('exam-deck-d1').getByText('各段分開練')).toHaveCount(1);
     await expect(page.locator('[data-testid^="exam-group-"]')).toHaveCount(0);
-    // 練整類：標題是類的名稱（標 lang）、題數是整類的題
+    // 練整類：標題是類的名稱（已依語系，不另標 lang）、題數是整類的題
     await page.goto(`${FINAL}/${g1.id}/`);
     await waitForApp(page);
     const groupH1 = page.getByRole('heading', { level: 1 });
-    await expect(groupH1).toHaveText(g1.title);
-    await expect(groupH1.locator('[lang="zh-TW"]')).toHaveText(g1.title);
+    await expect(groupH1).toHaveText(g1.title['zh-TW']);
+    await expect(groupH1.locator('[lang="zh-TW"]')).toHaveCount(0);
     await expect(card(page)).toContainText(`第 1 題，共 ${g1.questionCount} 題`);
     // 練習頁：標題是「講義 9 名稱」，名稱標 lang
     await page.goto(`${FINAL}/d9/`);
@@ -1831,7 +1836,7 @@ test.describe('期末考苦練的介面', () => {
     await clearAll(page);
     await page.goto(`${FINAL}/`);
     await waitForApp(page);
-    // 首頁：分類卡之後是「依角色練」，一張卡列五個角色，依序、標題是角色名（標 lang）、短版進度句、點了就練這個角色
+    // 首頁：分類卡之後是「依角色練」，一張卡列五個角色，依序、標題是角色名（已依語系，不另標 lang）、短版進度句、點了就練這個角色
     await expect(page.getByRole('heading', { level: 2, name: '依角色練' })).toBeVisible();
     const rolesCard = page.getByTestId('exam-roles');
     await expect(rolesCard).toContainText('每一題都是某個利害關係人對這筆交易的看法');
@@ -1839,7 +1844,8 @@ test.describe('期末考苦練的介面', () => {
     await expect(rows).toHaveCount(roles.length);
     for (const [i, r] of roles.entries()) {
       await expect(rows.nth(i)).toHaveAttribute('data-testid', `exam-role-${r.id}`);
-      await expect(rows.nth(i).locator('[lang="zh-TW"]').first()).toHaveText(r.title);
+      await expect(rows.nth(i).locator('.ll-navrow__title')).toHaveText(r.title['zh-TW']);
+      await expect(rows.nth(i).locator('[lang="zh-TW"]')).toHaveCount(0);
       await expect(rows.nth(i)).toHaveAttribute('href', new RegExp(`${FINAL}/${r.id}/$`));
       await expect(page.getByTestId(`exam-role-count-${r.id}`)).toHaveText(`練過 0／${r.questionIds.length}，熟練 0`);
     }
@@ -1850,23 +1856,23 @@ test.describe('期末考苦練的介面', () => {
     });
     expect(order[0]!).toBeLessThan(order[1]!);
     expect(order[1]!).toBeLessThan(order[2]!);
-    // 練一個角色：標題「角色：名稱」，名稱標 lang；題數是這個角色的
+    // 練一個角色：標題「角色：名稱」，名稱已依語系（不另標 lang）；題數是這個角色的
     await rows.first().click();
     await waitForApp(page);
     await expect(page).toHaveURL(new RegExp(`${FINAL}/${r1.id}/$`));
     const h1 = page.getByRole('heading', { level: 1 });
-    await expect(h1).toHaveText(`角色：${r1.title}`);
-    await expect(h1.locator('[lang="zh-TW"]')).toHaveText(r1.title);
+    await expect(h1).toHaveText(`角色：${r1.title['zh-TW']}`);
+    await expect(h1.locator('[lang="zh-TW"]')).toHaveCount(0);
     await expect(card(page)).toContainText(`第 1 題，共 ${r1.questionIds.length} 題`);
     // 題目卡的題號列右側標出這一題的角色（練一個角色時每一題都是它）
-    await expect(card(page).getByTestId('exam-role-tag')).toHaveText(r1.title);
+    await expect(card(page).getByTestId('exam-role-tag')).toHaveText(r1.title['zh-TW']);
     // 背題閱讀頁的來源列也標角色：講義 9 第一題的角色名是五個之一
     await page.goto(`${FINAL}/browse/?deck=d9`);
     await waitForApp(page);
     await page.getByTestId('exam-browse-go').click();
     const readerTag = page.locator('.ll-exam-q__source').getByTestId('exam-role-tag');
     await expect(readerTag).toHaveCount(1);
-    expect(roles.map((r) => r.title)).toContain(await readerTag.textContent());
+    expect(roles.map((r) => r.title['zh-TW'])).toContain(await readerTag.textContent());
     // 期中考沒有角色：沒有「依角色練」也沒有任何角色列；題目卡與閱讀頁也沒有標籤
     await page.goto(`${EXAM}/`);
     await waitForApp(page);
@@ -1876,6 +1882,40 @@ test.describe('期末考苦練的介面', () => {
     await waitForApp(page);
     await expect(card(page)).toContainText('第 1 題');
     await expect(page.getByTestId('exam-role-tag')).toHaveCount(0);
+  });
+
+  test('英文站：分類卡、角色列與練習頁標題用 manifest 裡的英文名稱，講義名稱與題目仍是中文', async ({ page, request }) => {
+    const idx = await index(request, 'final');
+    const g1 = idx.groups![0]!;
+    const r1 = idx.roles![0]!;
+    expect(g1.title.en).not.toBe(g1.title['zh-TW']);
+    expect(r1.title.en).not.toBe(r1.title['zh-TW']);
+    await page.goto(`/en${FINAL}/`);
+    await waitForApp(page);
+    // 分類卡的標題是英文、不另標 lang；卡裡展開的講義列仍是中文講義名稱（標 lang）
+    const g1Card = page.getByTestId(`exam-group-${g1.id}`);
+    const g1Heading = g1Card.getByRole('heading', { level: 3 });
+    await expect(g1Heading).toHaveText(g1.title.en);
+    await expect(g1Heading).not.toHaveAttribute('lang');
+    for (const g of idx.groups!) await expect(page.getByTestId(`exam-group-${g.id}`).getByRole('heading', { level: 3 })).toHaveText(g.title.en);
+    const d = idx.decks.find((x) => x.id === g1.deckIds[0])!;
+    await g1Card.getByText('By handout').click();
+    await expect(g1Card.getByTestId(`exam-deck-${d.id}`).locator('[lang="zh-TW"]')).toHaveText(d.title);
+    // 角色列的標題是英文
+    const r1Row = page.getByTestId(`exam-role-${r1.id}`);
+    await expect(r1Row.locator('.ll-navrow__title')).toHaveText(r1.title.en);
+    for (const r of idx.roles!) await expect(page.getByTestId(`exam-role-${r.id}`).locator('.ll-navrow__title')).toHaveText(r.title.en);
+    // 練整類：h1 是英文名稱
+    await page.goto(`/en${FINAL}/${g1.id}/`);
+    await waitForApp(page);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(g1.title.en);
+    // 練一個角色：h1 是「Role: 名稱」，題目卡的角色標籤也是英文
+    await page.goto(`/en${FINAL}/${r1.id}/`);
+    await waitForApp(page);
+    const h1 = page.getByRole('heading', { level: 1 });
+    await expect(h1).toHaveText(`Role: ${r1.title.en}`);
+    await expect(h1.locator('[lang="zh-TW"]')).toHaveCount(0);
+    await expect(card(page).getByTestId('exam-role-tag')).toHaveText(r1.title.en);
   });
 
   test('講義連到實驗室：期末講義的練習頁在題目卡下面有「到實驗室看這筆交易怎麼跑進三張報表」，連到對應故事步的示範模式；考卷與期中講義沒有；點過去是故事步驟頁', async ({

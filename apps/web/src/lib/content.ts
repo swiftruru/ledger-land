@@ -78,9 +78,17 @@ export interface HandoutManifestEntry {
   review: { excluded: number; check: number; file: string };
 }
 
+/** 題庫的分類與角色的名稱（2026-11-30）：中英各一份，鍵是語系代號；講義、考卷與題目仍只有中文（照講義，不翻） */
+export type LocalizedTitle = { 'zh-TW': string; en: string };
+
+/** 依語系取名稱；那個語系沒有字（或是空字串）就退回 zh-TW */
+export function titleIn(title: LocalizedTitle, locale: Locale): string {
+  return title[locale] || title['zh-TW'];
+}
+
 export interface HandoutGroupEntry {
   id: string;
-  title: string;
+  title: LocalizedTitle;
   /** 這一類的講義，依要顯示的順序 */
   deckIds: string[];
   /** 這一類收錄的題數（各講義的 questionCount 加總） */
@@ -89,7 +97,7 @@ export interface HandoutGroupEntry {
 
 export interface HandoutRoleEntry {
   id: string;
-  title: string;
+  title: LocalizedTitle;
   /** 這個角色的題（全部講義裡的），依講義順序 */
   questionIds: string[];
 }

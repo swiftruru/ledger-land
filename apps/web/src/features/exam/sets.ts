@@ -5,14 +5,22 @@
 // 分五個角色，整個角色一起練，題依講義順序；期中題庫沒有角色）、
 // formula:<公式 ID>（一條會計公式的相關講義題，2026-11-07；題目清單來自公式索引，依講義順序）。
 // teacher、list、browse、mock 是苦練區其他頁面的路由，不是題組。
-import type { FormulaIndexEntry, HandoutDeckEntry, HandoutGroupEntry, HandoutManifestEntry, HandoutRoleEntry } from '../../lib/content.ts';
+import type { Locale } from '@ledgerland/i18n';
+import {
+  titleIn,
+  type FormulaIndexEntry,
+  type HandoutDeckEntry,
+  type HandoutGroupEntry,
+  type HandoutManifestEntry,
+  type HandoutRoleEntry,
+} from '../../lib/content.ts';
 
 export interface ExamSet {
   id: string;
   kind: 'all' | 'wrong' | 'unsure' | 'deck' | 'section' | 'group' | 'role' | 'formula';
   deckIds: string[];
   questionIds: string[];
-  /** 講義、段、分類或角色的標題、公式的名稱（all、wrong 與 unsure 由頁面自己翻譯） */
+  /** 講義、段、分類或角色的標題、公式的名稱（all、wrong 與 unsure 由頁面自己翻譯）；分類與角色的已依 locale 選好語言（2026-11-30），講義與段只有中文 */
   title?: string;
   deck?: HandoutDeckEntry;
   /** group 題組：那一類 */
@@ -53,8 +61,15 @@ export function allQuestionIds(index: HandoutManifestEntry): string[] {
 
 /**
  * @param formulas 公式索引（formula 題組才用得到；沒傳時 formula 題組回 null）
+ * @param locale 分類與角色的名稱要用的語系（manifest 裡中英各一份）；沒傳就是中文
  */
-export function resolveSet(index: HandoutManifestEntry, setId: string, picks: SetPicks, formulas?: readonly FormulaIndexEntry[]): ExamSet | null {
+export function resolveSet(
+  index: HandoutManifestEntry,
+  setId: string,
+  picks: SetPicks,
+  formulas?: readonly FormulaIndexEntry[],
+  locale: Locale = 'zh-TW',
+): ExamSet | null {
   const decks = [...index.decks].sort((a, b) => a.order - b.order);
   if (setId === 'all') return { id: setId, kind: 'all', deckIds: decks.map((d) => d.id), questionIds: allQuestionIds(index) };
   const formulaId = formulaIdOfSet(setId);
@@ -83,7 +98,7 @@ export function resolveSet(index: HandoutManifestEntry, setId: string, picks: Se
       kind: 'group',
       deckIds: picked.map((d) => d.id),
       questionIds: picked.flatMap((d) => d.sections.flatMap((s) => s.questionIds)),
-      title: group.title,
+      title: titleIn(group.title, locale),
       group,
     };
   }
@@ -93,7 +108,7 @@ export function resolveSet(index: HandoutManifestEntry, setId: string, picks: Se
     const wanted = new Set(role.questionIds);
     const ids = allQuestionIds(index).filter((id) => wanted.has(id));
     const deckIds = decks.filter((d) => d.sections.some((s) => s.questionIds.some((id) => wanted.has(id)))).map((d) => d.id);
-    return { id: setId, kind: 'role', deckIds, questionIds: ids, title: role.title, role };
+    return { id: setId, kind: 'role', deckIds, questionIds: ids, title: titleIn(role.title, locale), role };
   }
   for (const d of decks) {
     if (d.id === setId) return { id: setId, kind: 'deck', deckIds: [d.id], questionIds: d.sections.flatMap((s) => s.questionIds), title: d.title, deck: d };

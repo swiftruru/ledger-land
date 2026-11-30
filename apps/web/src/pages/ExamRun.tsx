@@ -18,7 +18,8 @@ import { deckCodeLabel } from '../features/exam/deck-label.ts';
 import { deviceClock } from '../features/exam/day.ts';
 import { getExamDb, nextState, type QuestionState } from '../features/exam/db.ts';
 import { HandoutQuestionCard } from '../features/exam/HandoutQuestionCard.tsx';
-import { RoleTag, roleTitleOf } from '../features/exam/RoleTag.tsx';
+import { roleOf } from '../features/exam/role.ts';
+import { RoleTag } from '../features/exam/RoleTag.tsx';
 import { HandoutQuestionReadout } from '../features/exam/HandoutQuestionReadout.tsx';
 import { DEFAULT_RANDOM_COUNT, limitOf, parseCount } from '../features/exam/options.ts';
 import { readExamShuffle } from '../features/exam/prefs.ts';
@@ -44,7 +45,7 @@ import { StageNote } from '../features/exam/StageNote.tsx';
 import { picksOf, stageOf, wrongQueueOf, WRONG_ROUND_SIZE } from '../features/exam/stats.ts';
 import { useExamBank } from '../features/exam/useExamBank.ts';
 import { FormulaPills, useFormulasOfQuestions } from '../features/formulas/FormulaPills.tsx';
-import { loadFormulaIndex, loadHandoutDeck, loadHandoutIndex, type HandoutManifestEntry, type HandoutQuestionSnapshot } from '../lib/content.ts';
+import { loadFormulaIndex, loadHandoutDeck, loadHandoutIndex, titleIn, type HandoutManifestEntry, type HandoutQuestionSnapshot } from '../lib/content.ts';
 import { usePageReady } from '../lib/page-ready.tsx';
 import '../styles/exam.css';
 
@@ -100,7 +101,7 @@ export default function ExamRun() {
       // 公式題組（formula:<id>）的題目清單在公式索引裡（在 precache），只有這種題組才讀
       const formulas = formulaIdOfSet(setId) === null ? undefined : await loadFormulaIndex(locale).catch(() => []);
       const clock = deviceClock();
-      const set = resolveSet(index, setId, picksOf(map, clock, { all: everything }), formulas);
+      const set = resolveSet(index, setId, picksOf(map, clock, { all: everything }), formulas, locale);
       if (!set) return { kind: 'notfound' } as State;
       if (set.questionIds.length === 0) return { kind: 'empty', set, waiting: set.kind === 'wrong' ? wrongQueueOf(map, clock).waiting.length : 0 } as State;
       const decks = await Promise.all(set.deckIds.map((d) => loadHandoutDeck(bank, d)));
@@ -186,14 +187,14 @@ export default function ExamRun() {
         );
       }
       case 'group':
-        // 分類（期末考的六類，2026-11-29）：標題就是類的名稱，只有中文
-        return <span lang="zh-TW">{set.group?.title ?? set.title ?? ''}</span>;
+        // 分類（期末考的六類，2026-11-29）：標題就是類的名稱；名稱中英各一份，resolveSet 已依語系選好（2026-11-30），不必標 lang
+        return set.title ?? (set.group ? titleIn(set.group.title, locale) : '');
       case 'role': {
-        // 角色（期末考的五個利害關係人，2026-11-29）：「角色：」是介面字串，角色名只有中文、標 lang
-        const label = set.role?.title ?? set.title ?? '';
+        // 角色（期末考的五個利害關係人，2026-11-29）：「角色：」是介面字串，角色名已依語系選好（2026-11-30）
+        const label = set.title ?? (set.role ? titleIn(set.role.title, locale) : '');
         return (
-          <Trans id="exam.set.role" comment="練習頁的標題：一個利害關係人角色的全部題；<0> 包住的 label 是角色名稱（只有中文）">
-            角色：<span lang="zh-TW">{label}</span>
+          <Trans id="exam.set.role" comment="練習頁的標題：一個利害關係人角色的全部題；<0> 包住的 label 是角色名稱（已依語系）">
+            角色：<span>{label}</span>
           </Trans>
         );
       }
@@ -333,7 +334,7 @@ export default function ExamRun() {
   const dynamic = isDynamicSet(set.id);
   // 會變動的題組：下一輪的題依頁面裡最新的紀錄重新挑（這一輪答對的已經離開、答錯的還在）。題目只會比載入時少，questions 夠用
   const clock = deviceClock();
-  const nextSet = dynamic ? (resolveSet(state.index, set.id, picksOf(states, clock, { all: everything })) ?? set) : set;
+  const nextSet = dynamic ? (resolveSet(state.index, set.id, picksOf(states, clock, { all: everything }), undefined, locale) ?? set) : set;
   const nextAll = nextSet.questionIds.filter((id) => questions.has(id));
   const nextIds = set.kind === 'wrong' ? nextAll.slice(0, WRONG_ROUND_SIZE) : nextAll;
   const waiting = set.kind === 'wrong' ? wrongQueueOf(states, clock).waiting.length : 0;
@@ -537,7 +538,7 @@ export default function ExamRun() {
           runId={retry ? `${run.runId}${slot.slice(qid.length)}` : run.runId}
           index={run.index + 1}
           total={run.questionIds.length}
-          {...(retry || roleTitleOf(state.index, q) !== null
+          {...(retry || roleOf(state.index, q) !== null
             ? {
                 // 題號列右側：角色標籤（有角色的題庫，2026-11-29）加「再試一次」
                 meta: (

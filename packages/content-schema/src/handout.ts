@@ -7,7 +7,7 @@
 // 段落依「類別」欄分、沒有投影片範圍，題目以題目文字的雜湊 deck:k<12 碼> 定位，slide 存的是 CSV 的資料列號，給老師對照用）。
 // 純 TypeScript、只用 zod，不碰 DOM 與 Node。
 import { z } from 'zod';
-import { RevKind, idSchema } from './common.ts';
+import { LocalizedText, RevKind, idSchema } from './common.ts';
 import type { ContentIssue } from './validate.ts';
 
 /** 選項的字母：講義的練習題是 A、B、C 三選一；CSV 匯入的題最多 5 個選項（2026-11-08），是非題是「是」「否」兩個 */
@@ -136,7 +136,8 @@ export const HandoutExclusionEntry = z
 export const HandoutGroup = z
   .object({
     id: z.string().regex(GROUP_ID_RE, '分類的 ID 寫成 g1'),
-    title: z.string().min(1),
+    /** 分類名稱，中英雙語（2026-11-30 起；英文站要顯示英文） */
+    title: LocalizedText,
     /** 這一類的講義 ID，依要顯示的順序；每份講義只能屬於一類 */
     decks: z.array(z.string().regex(DECK_ID_RE)).min(1),
   })
@@ -149,7 +150,8 @@ export type HandoutGroup = z.infer<typeof HandoutGroup>;
 export const HandoutRole = z
   .object({
     id: z.string().regex(ROLE_ID_RE, '角色的 ID 寫成 r1'),
-    title: z.string().min(1),
+    /** 角色名稱，中英雙語（2026-11-30 起） */
+    title: LocalizedText,
     /** 判定用的關鍵字：先找 scenario 開頭（ROLE_SCENARIO_HEAD 個字），再找 topic；同一段文字裡最早出現的算 */
     keywords: z.array(z.string().min(1)).min(1),
   })
