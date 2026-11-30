@@ -544,7 +544,7 @@ export const CASES: readonly PageCase[] = [
       await visible(page, 'exam-deck-d1');
     },
   },
-  // 期末考題庫（2026-11-29）：18 份講義的範圍選擇器排成格子，選了一份講義時下面有名稱
+  // 期末考題庫（2026-11-29）：範圍先選種類（2026-11-30）；選「各份講義」後 20 份的範圍選擇器排成格子，選了一份講義時下面有名稱
   {
     group: '苦練',
     name: '期末考模擬考設定',
@@ -553,9 +553,13 @@ export const CASES: readonly PageCase[] = [
     prepare: async (page) => {
       await visible(page, 'exam-mock-setup');
       await page
+        .getByRole('radiogroup', { name: /^範圍種類$|^Scope type$/ })
+        .getByRole('radio', { name: /^各份講義$|^By handout$/ })
+        .click();
+      await page
         .getByRole('radiogroup', { name: /^範圍$|^Scope$/ })
         .getByRole('radio')
-        .nth(9)
+        .nth(8)
         .click();
       await visible(page, 'exam-mock-scope-name');
     },

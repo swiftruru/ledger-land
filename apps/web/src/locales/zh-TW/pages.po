@@ -520,6 +520,12 @@ msgstr "例如 ROE、週轉、淨利"
 msgid "exam.browse.find.placeholder"
 msgstr "例如：毛利率、存貨"
 
+#. 模擬考範圍種類：挑一類交易（期末題庫的七類）
+#. js-lingui-explicit-id
+#: src/pages/ExamMock.tsx
+msgid "exam.mock.scopeKind.group"
+msgstr "依分類"
+
 #. 苦練首頁：分類卡上面的標題（期末考的講義依交易性質分成六類，加上期中考複習一類）
 #. js-lingui-explicit-id
 #: src/pages/Exam.tsx
@@ -531,6 +537,12 @@ msgstr "依分類練"
 #: src/pages/ExamTeacher.tsx
 msgid "exam.teacher.filter"
 msgstr "依原因篩選"
+
+#. 模擬考範圍種類：挑一個利害關係人角色（期末題庫的五個角色）
+#. js-lingui-explicit-id
+#: src/pages/ExamMock.tsx
+msgid "exam.mock.scopeKind.role"
+msgstr "依角色"
 
 #. 苦練首頁：角色卡上面的標題（期末考的題依利害關係人分五個角色）
 #. js-lingui-explicit-id
@@ -719,6 +731,12 @@ msgstr "全部改回未讀"
 #: src/pages/ExamRun.tsx
 msgid "exam.summary.perfect"
 msgstr "全部答對"
+
+#. 模擬考範圍種類：全部講義（不分類、不分角色）
+#. js-lingui-explicit-id
+#: src/pages/ExamMock.tsx
+msgid "exam.mock.scopeKind.all"
+msgstr "全部講義"
 
 #. 模擬考範圍：這個題庫的全部講義
 #. js-lingui-explicit-id
@@ -1103,6 +1121,12 @@ msgstr "各份考卷"
 #. js-lingui-explicit-id
 #: src/pages/Exam.tsx
 msgid "exam.decks.title"
+msgstr "各份講義"
+
+#. 模擬考範圍種類：挑一份講義或考卷
+#. js-lingui-explicit-id
+#: src/pages/ExamMock.tsx
+msgid "exam.mock.scopeKind.deck"
 msgstr "各份講義"
 
 #. 講義卡的展開列：列出這份講義的各段
@@ -2989,10 +3013,17 @@ msgid "stack.node.pnpm.role"
 msgstr "管套件。只用發布滿兩週的版本，每一條例外都要留紀錄。"
 
 #. 模擬考設定：要考哪些講義
+#. 模擬考設定：要考哪些講義
 #. js-lingui-explicit-id
 #: src/pages/ExamMock.tsx
 msgid "exam.mock.scope"
 msgstr "範圍"
+
+#. 模擬考設定：範圍要怎麼挑（全部、依分類、依角色、各份講義）
+#. js-lingui-explicit-id
+#: src/pages/ExamMock.tsx
+msgid "exam.mock.scopeKind"
+msgstr "範圍種類"
 
 #. 徽章格的狀態：精通
 #. js-lingui-explicit-id
@@ -3307,6 +3338,12 @@ msgstr "覆蓋：除了語言、計時這類偏好設定之外，全部（包括
 #: src/pages/Backup.tsx
 msgid "backup.preview.replaceButton"
 msgstr "覆蓋現有進度"
+
+#. 模擬考範圍是一個角色時下面寫的名稱；title 是角色名稱（已依語系）
+#. js-lingui-explicit-id
+#: src/pages/ExamMock.tsx
+msgid "exam.mock.scopeRole"
+msgstr "角色：{title}"
 
 #. 練習頁的標題：一個利害關係人角色的全部題；<0> 包住的 label 是角色名稱（已依語系）
 #. js-lingui-explicit-id
