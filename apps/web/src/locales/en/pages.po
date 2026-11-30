@@ -3308,7 +3308,7 @@ msgstr "Replace: everything except preferences such as language and timer, favou
 msgid "backup.preview.replaceButton"
 msgstr "Replace current progress"
 
-#. 練習頁的標題：一個利害關係人角色的全部題；<0> 包住的 label 是角色名稱（只有中文）
+#. 練習頁的標題：一個利害關係人角色的全部題；<0> 包住的 label 是角色名稱（已依語系）
 #. js-lingui-explicit-id
 #: src/pages/ExamRun.tsx
 msgid "exam.set.role"

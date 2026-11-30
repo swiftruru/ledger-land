@@ -54,7 +54,7 @@ describe('handout-files（真實資料）', () => {
     expect(groups.flatMap((g) => g.decks).sort()).toEqual(final!.decks.decks.map((d: { id: string }) => d.id).sort());
     expect(bank!.decks.groups).toBeUndefined();
     // 期末的五個角色（2026-11-29）：每一題收錄的題都判得出角色（loadHandout 零 issues 已經保證），這裡看分布不要歪掉
-    const roles = final!.decks.roles as { id: string; title: string; keywords: string[] }[];
+    const roles = final!.decks.roles as { id: string; title: { 'zh-TW': string; en: string }; keywords: string[] }[];
     expect(roles.map((r) => r.id)).toEqual(['r1', 'r2', 'r3', 'r4', 'r5']);
     // 期中考兩份考卷（d19、d20，2026-11-30）不分角色：角色總和只算講義的 131 題
     const skipRoles = new Set(final!.decks.decks.filter((d: { skipRoles?: true }) => d.skipRoles).map((d: { id: string }) => d.id));

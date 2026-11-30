@@ -284,8 +284,8 @@ describe('sets 與 stats', () => {
       questionCount: 4,
       decks: [deck('d1', 1, ['hq_g1111111']), deck('d2', 2, ['hq_g2222221', 'hq_g2222222']), deck('d3', 3, ['hq_g3333331'])],
       groups: [
-        { id: 'g1', title: '籌資', deckIds: ['d3', 'd1'], questionCount: 2 },
-        { id: 'g2', title: '進貨', deckIds: ['d2'], questionCount: 2 },
+        { id: 'g1', title: { 'zh-TW': '籌資', en: 'Financing' }, deckIds: ['d3', 'd1'], questionCount: 2 },
+        { id: 'g2', title: { 'zh-TW': '進貨', en: 'Purchases' }, deckIds: ['d2'], questionCount: 2 },
       ],
     };
     expect(isSetId('g1')).toBe(true);
@@ -300,8 +300,11 @@ describe('sets 與 stats', () => {
       deckIds: ['d3', 'd1'],
       questionIds: ['hq_g3333331', 'hq_g1111111'],
       title: '籌資',
-      group: { id: 'g1', title: '籌資' },
+      group: { id: 'g1', title: { 'zh-TW': '籌資', en: 'Financing' } },
     });
+    // 英文站：標題用英文名稱；group 本身還是整組名稱
+    expect(resolveSet(grouped, 'g1', none, undefined, 'en')).toMatchObject({ kind: 'group', title: 'Financing', group: { id: 'g1' } });
+    expect(resolveSet(grouped, 'g2', none, undefined, 'zh-TW')?.title).toBe('進貨');
     expect(resolveSet(grouped, 'g2', none)).toMatchObject({ kind: 'group', deckIds: ['d2'], questionIds: ['hq_g2222221', 'hq_g2222222'], title: '進貨' });
     expect(resolveSet(grouped, 'g3', none)).toBeNull();
     // 期中題庫沒有分類：g1 是合法的題組 ID 但找不到
@@ -328,8 +331,8 @@ describe('sets 與 stats', () => {
       decks: [deck('d1', 1, ['hq_r1111111', 'hq_r1111112']), deck('d2', 2, ['hq_r2222221', 'hq_r2222222']), deck('d3', 3, ['hq_r3333331'])],
       roles: [
         // 故意亂序：題組要照講義順序回來
-        { id: 'r1', title: '股東', questionIds: ['hq_r3333331', 'hq_r1111112', 'hq_r2222221'] },
-        { id: 'r2', title: '銀行', questionIds: ['hq_r2222222', 'hq_r1111111'] },
+        { id: 'r1', title: { 'zh-TW': '股東', en: 'Shareholders' }, questionIds: ['hq_r3333331', 'hq_r1111112', 'hq_r2222221'] },
+        { id: 'r2', title: { 'zh-TW': '銀行', en: 'Banks' }, questionIds: ['hq_r2222222', 'hq_r1111111'] },
       ],
     };
     expect(isSetId('r1')).toBe(true);
@@ -343,7 +346,13 @@ describe('sets 與 stats', () => {
       deckIds: ['d1', 'd2', 'd3'],
       questionIds: ['hq_r1111112', 'hq_r2222221', 'hq_r3333331'],
       title: '股東',
-      role: { id: 'r1', title: '股東' },
+      role: { id: 'r1', title: { 'zh-TW': '股東', en: 'Shareholders' } },
+    });
+    // 英文站：標題用英文名稱
+    expect(resolveSet(withRoles, 'r1', none, undefined, 'en')).toMatchObject({
+      kind: 'role',
+      title: 'Shareholders',
+      questionIds: ['hq_r1111112', 'hq_r2222221', 'hq_r3333331'],
     });
     // 第三份講義沒有 r2 的題：不載
     expect(resolveSet(withRoles, 'r2', none)).toMatchObject({

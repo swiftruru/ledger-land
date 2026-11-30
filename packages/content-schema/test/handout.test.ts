@@ -306,14 +306,14 @@ describe('多題庫（2026-11-29）', () => {
   it('groups（2026-11-29）：ID 寫成 g1 且不重複、講義要存在、每份講義恰好屬於一類；題庫 ID 不能長得像分類', () => {
     const withGroups = (groups: unknown) => ({ ...decks, groups }) as typeof decks;
     const all = decks.decks.map((d) => d.id);
-    expect(validateHandout(withGroups([{ id: 'g1', title: '全部', decks: all }]), ids, bank, 'midterm')).toEqual([]);
+    expect(validateHandout(withGroups([{ id: 'g1', title: { 'zh-TW': '全部', en: '全部' }, decks: all }]), ids, bank, 'midterm')).toEqual([]);
     expect(messages(validateHandout(withGroups([{ id: 'x1', title: '壞', decks: all }]), ids, bank, 'midterm'))).toContainEqual(expect.stringContaining('g1'));
     expect(
       messages(
         validateHandout(
           withGroups([
-            { id: 'g1', title: '一', decks: all },
-            { id: 'g1', title: '二', decks: [all[0]] },
+            { id: 'g1', title: { 'zh-TW': '一', en: '一' }, decks: all },
+            { id: 'g1', title: { 'zh-TW': '二', en: '二' }, decks: [all[0]] },
           ]),
           ids,
           bank,
@@ -321,15 +321,15 @@ describe('多題庫（2026-11-29）', () => {
         ),
       ),
     ).toContainEqual(expect.stringContaining('分類 ID 重複'));
-    expect(messages(validateHandout(withGroups([{ id: 'g1', title: '全部', decks: [...all, 'd99'] }]), ids, bank, 'midterm'))).toContainEqual(
-      expect.stringContaining('不存在的講義 d99'),
-    );
+    expect(
+      messages(validateHandout(withGroups([{ id: 'g1', title: { 'zh-TW': '全部', en: '全部' }, decks: [...all, 'd99'] }]), ids, bank, 'midterm')),
+    ).toContainEqual(expect.stringContaining('不存在的講義 d99'));
     expect(
       messages(
         validateHandout(
           withGroups([
-            { id: 'g1', title: '一', decks: all },
-            { id: 'g2', title: '二', decks: [all[0]] },
+            { id: 'g1', title: { 'zh-TW': '一', en: '一' }, decks: all },
+            { id: 'g2', title: { 'zh-TW': '二', en: '二' }, decks: [all[0]] },
           ]),
           ids,
           bank,
@@ -342,41 +342,46 @@ describe('多題庫（2026-11-29）', () => {
       ...decks,
       decks: [...decks.decks, { ...decks.decks[0]!, id: 'd2', order: 2, sections: [{ id: 'd2s1', title: '段', slides: [2, 5] as [number, number] }] }],
     };
-    expect(messages(validateHandout({ ...twoDecks, groups: [{ id: 'g1', title: '一', decks: ['d1'] }] } as typeof decks, ids, bank, 'midterm'))).toContainEqual(
-      expect.stringContaining('d2 沒有分類'),
-    );
+    expect(
+      messages(
+        validateHandout({ ...twoDecks, groups: [{ id: 'g1', title: { 'zh-TW': '一', en: '一' }, decks: ['d1'] }] } as typeof decks, ids, bank, 'midterm'),
+      ),
+    ).toContainEqual(expect.stringContaining('d2 沒有分類'));
     expect(isReservedBankId('g1')).toBe(true);
     expect(isReservedBankId('gold')).toBe(false);
   });
 
   it('roles（2026-11-29）：關鍵字先看 topic 再看情境開頭、依角色順序先中的算；ID 不重複；收錄的題都要判得出角色；題庫 ID 不能長得像角色', () => {
     const roles = [
-      { id: 'r1', title: '股東', keywords: ['股東'] },
-      { id: 'r2', title: '銀行', keywords: ['銀行', '債權人'] },
+      { id: 'r1', title: { 'zh-TW': '股東', en: '股東' }, keywords: ['股東'] },
+      { id: 'r2', title: { 'zh-TW': '銀行', en: '銀行' }, keywords: ['銀行', '債權人'] },
     ];
     // 情境開頭優先（「你是股東，…」），最早出現的關鍵字算：topic 寫「銀行對股東的看法」仍是股東
     expect(roleOfQuestion({ topic: '銀行對「股東」的看法', scenario: '你是股東，銀行來電' }, roles)).toBe('r1');
-    expect(roleOfQuestion({ topic: '供應商對「授信條件」的決策', scenario: '' }, [...roles, { id: 'r3', title: '供應商', keywords: ['供應商', '授信'] }])).toBe(
-      'r3',
-    );
+    expect(
+      roleOfQuestion({ topic: '供應商對「授信條件」的決策', scenario: '' }, [
+        ...roles,
+        { id: 'r3', title: { 'zh-TW': '供應商', en: '供應商' }, keywords: ['供應商', '授信'] },
+      ]),
+    ).toBe('r3');
     expect(roleOfQuestion({ topic: '債權人的決策', scenario: '' }, roles)).toBe('r2');
     // 情境只看開頭 30 字：40 個字後面的「股東」不算，退回 topic
     expect(roleOfQuestion({ topic: '銀行該怎麼辦', scenario: '財務主管' + '，'.repeat(40) + '股東' }, roles)).toBe('r2');
     expect(roleOfQuestion({ topic: '現金水位該怎麼設', scenario: '財務主管' }, roles)).toBeNull();
     const withRoles = (r: unknown) => ({ ...decks, roles: r }) as typeof decks;
     const topics = bank.questions.filter((q) => q.status === 'included').map((q) => q.topic);
-    const matchAll = [{ id: 'r1', title: '全部', keywords: topics.map((t) => t.slice(0, 2)) }];
+    const matchAll = [{ id: 'r1', title: { 'zh-TW': '全部', en: '全部' }, keywords: topics.map((t) => t.slice(0, 2)) }];
     expect(validateHandout(withRoles(matchAll), ids, bank, 'midterm')).toEqual([]);
-    expect(messages(validateHandout(withRoles([{ id: 'r1', title: '沒人', keywords: ['不會出現的字'] }]), ids, bank, 'midterm'))).toContainEqual(
-      expect.stringContaining('沒有中任何關鍵字'),
-    );
-    expect(messages(validateHandout(withRoles([...matchAll, { id: 'r1', title: '重複', keywords: ['x'] }]), ids, bank, 'midterm'))).toContainEqual(
-      expect.stringContaining('角色 ID 重複'),
-    );
+    expect(
+      messages(validateHandout(withRoles([{ id: 'r1', title: { 'zh-TW': '沒人', en: '沒人' }, keywords: ['不會出現的字'] }]), ids, bank, 'midterm')),
+    ).toContainEqual(expect.stringContaining('沒有中任何關鍵字'));
+    expect(
+      messages(validateHandout(withRoles([...matchAll, { id: 'r1', title: { 'zh-TW': '重複', en: '重複' }, keywords: ['x'] }]), ids, bank, 'midterm')),
+    ).toContainEqual(expect.stringContaining('角色 ID 重複'));
     expect(isReservedBankId('r1')).toBe(true);
     expect(isReservedBankId('rate')).toBe(false);
     // skipRoles（2026-11-30）：標了的講義不要求判得出角色；沒標的仍被擋
-    const noMatch = [{ id: 'r1', title: '沒人', keywords: ['不會出現的字'] }];
+    const noMatch = [{ id: 'r1', title: { 'zh-TW': '沒人', en: '沒人' }, keywords: ['不會出現的字'] }];
     const skipped = { ...decks, roles: noMatch, decks: decks.decks.map((d) => ({ ...d, skipRoles: true as const })) } as typeof decks;
     expect(validateHandout(skipped, ids, bank, 'midterm')).toEqual([]);
     expect(messages(validateHandout(withRoles(noMatch), ids, bank, 'midterm'))).toContainEqual(expect.stringContaining('skipRoles'));

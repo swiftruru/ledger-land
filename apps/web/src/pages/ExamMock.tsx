@@ -32,7 +32,8 @@ import { deckCodeLabel } from '../features/exam/deck-label.ts';
 import { getExamDb, nextState, type QuestionState } from '../features/exam/db.ts';
 import { HandoutQuestionCard } from '../features/exam/HandoutQuestionCard.tsx';
 import { HandoutQuestionReadout } from '../features/exam/HandoutQuestionReadout.tsx';
-import { RoleTag, roleTitleOf } from '../features/exam/RoleTag.tsx';
+import { roleOf } from '../features/exam/role.ts';
+import { RoleTag } from '../features/exam/RoleTag.tsx';
 import {
   MOCK_COUNT_OPTIONS,
   SECONDS_OPTIONS,
@@ -500,7 +501,7 @@ function Mock() {
                     q={q}
                     heading={false}
                     chosen={a.chosen}
-                    {...(roleTitleOf(index, q) === null ? {} : { source: <RoleTag index={index} q={q} /> })}
+                    {...(roleOf(index, q) === null ? {} : { source: <RoleTag index={index} q={q} /> })}
                   >
                     <FormulaPills questionId={q.id} formulas={formulasOf} />
                   </HandoutQuestionReadout>
@@ -568,7 +569,7 @@ function Mock() {
               ? t({ id: 'exam.mock.submit', message: '交卷', comment: '模擬考：交卷按鈕' })
               : t({ id: 'exam.mock.next', message: '下一題', comment: '模擬考：到下一題（不判分，可以沒選就跳過）' })
           }
-          {...(remaining === null && roleTitleOf(index, q) === null
+          {...(remaining === null && roleOf(index, q) === null
             ? {}
             : {
                 // 題號列右側：角色標籤（有角色的題庫）加倒數（限時的場次）
