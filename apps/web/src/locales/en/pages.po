@@ -212,6 +212,12 @@ msgstr "{usageKb} KB"
 msgid "about.license.name"
 msgstr "The name and logo of LedgerLand 會計樂園 are reserved and not covered by the open source licences."
 
+#. 苦練首頁第 1 步的說明後面多的一句：featured 的講義（期中考複習）排在題目清單最前面；title 是它的名稱（中文，標 lang）、count 是題數（已格式化）
+#. js-lingui-explicit-id
+#: src/pages/Exam.tsx
+msgid "exam.step.read.featured"
+msgstr "The {count} questions of <0>{title}</0> come first in the list, a good warm-up."
+
 #. js-lingui-explicit-id
 #: src/pages/Backup.tsx
 msgid "backup.mode.inApp"
@@ -657,12 +663,6 @@ msgstr "Practise a few questions first. The ones you get wrong collect here and 
 #: src/pages/Backup.tsx
 msgid "backup.toApp.step1"
 msgstr "First copy the backup code."
-
-#. 自己一張卡的講義的次要按鈕：到背題瀏覽並選好這一份（不稱「講義」，它是考卷合成的）
-#. js-lingui-explicit-id
-#: src/pages/Exam.tsx
-msgid "exam.featured.read"
-msgstr "Read first"
 
 #. 苦練首頁第 1 步的標題（背題瀏覽）
 #. js-lingui-explicit-id
@@ -1943,11 +1943,11 @@ msgstr "Carry on reading"
 msgid "exam.browse.resume.go"
 msgstr "Carry on"
 
-#. 苦練首頁第 1 步的按鈕：回到上次的進度；readCode 是講義編號
+#. 苦練首頁第 1 步的按鈕：回到上次的進度；readName 是「講義 N」或考卷的名稱（期中考複習）
 #. js-lingui-explicit-id
 #: src/pages/Exam.tsx
 msgid "exam.step.read.resume"
-msgstr "Carry on (handout {readCode})"
+msgstr "Carry on ({readName})"
 
 #. 背題瀏覽的結束卡：去下一份講義或考卷的清單；nextName 是「講義 N」或考卷的名稱
 #. js-lingui-explicit-id
@@ -2194,12 +2194,6 @@ msgstr "Levels with stars"
 #: src/pages/Debug.tsx
 msgid "debug.analytics.note"
 msgstr "Service: Cloudflare Web Analytics. No cookies, no answer data; enabled only on the production site and skipped when offline or blocked."
-
-#. 苦練首頁上方自己一張卡的講義（期中考複習）的說明；count 是題數（已格式化）
-#. js-lingui-explicit-id
-#: src/pages/Exam.tsx
-msgid "exam.featured.note"
-msgstr "The {count} questions from the midterm exam, a warm-up round."
 
 #. 題庫選擇頁開頭的一句說明
 #. js-lingui-explicit-id
@@ -3127,12 +3121,6 @@ msgstr "Practise the related questions ({questionTotalText})"
 #: src/pages/ExamHistory.tsx
 msgid "exam.history.title"
 msgstr "Practice log"
-
-#. 自己一張卡的講義的主要按鈕：練這一份；count 是題數（已格式化）
-#. js-lingui-explicit-id
-#: src/pages/Exam.tsx
-msgid "exam.featured.practise"
-msgstr "Practise these {count} questions"
 
 #. 分類卡的按鈕：把這一類的講義一起練
 #. js-lingui-explicit-id

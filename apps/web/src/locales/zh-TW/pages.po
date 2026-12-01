@@ -212,6 +212,12 @@ msgstr "{usageKb} KB"
 msgid "about.license.name"
 msgstr "「LedgerLand 會計樂園」的名稱與標誌另外保留，不隨開源授權授出。"
 
+#. 苦練首頁第 1 步的說明後面多的一句：featured 的講義（期中考複習）排在題目清單最前面；title 是它的名稱（中文，標 lang）、count 是題數（已格式化）
+#. js-lingui-explicit-id
+#: src/pages/Exam.tsx
+msgid "exam.step.read.featured"
+msgstr "<0>{title}</0>的 {count} 題排在清單最前面，可以先從那裡熱身。"
+
 #. js-lingui-explicit-id
 #: src/pages/Backup.tsx
 msgid "backup.mode.inApp"
@@ -657,12 +663,6 @@ msgstr "先練幾題，答錯的題會集中到這裡，一直安排練習到熟
 #: src/pages/Backup.tsx
 msgid "backup.toApp.step1"
 msgstr "先複製備份碼。"
-
-#. 自己一張卡的講義的次要按鈕：到背題瀏覽並選好這一份（不稱「講義」，它是考卷合成的）
-#. js-lingui-explicit-id
-#: src/pages/Exam.tsx
-msgid "exam.featured.read"
-msgstr "先讀題"
 
 #. 苦練首頁第 1 步的標題（背題瀏覽）
 #. js-lingui-explicit-id
@@ -1943,11 +1943,11 @@ msgstr "接著讀"
 msgid "exam.browse.resume.go"
 msgstr "接著讀"
 
-#. 苦練首頁第 1 步的按鈕：回到上次的進度；readCode 是講義編號
+#. 苦練首頁第 1 步的按鈕：回到上次的進度；readName 是「講義 N」或考卷的名稱（期中考複習）
 #. js-lingui-explicit-id
 #: src/pages/Exam.tsx
 msgid "exam.step.read.resume"
-msgstr "接著讀（講義 {readCode}）"
+msgstr "接著讀（{readName}）"
 
 #. 背題瀏覽的結束卡：去下一份講義或考卷的清單；nextName 是「講義 N」或考卷的名稱
 #. js-lingui-explicit-id
@@ -2194,12 +2194,6 @@ msgstr "有星星的關卡"
 #: src/pages/Debug.tsx
 msgid "debug.analytics.note"
 msgstr "服務：Cloudflare Web Analytics。不用 cookie、不含作答資料；只在正式網址啟用，離線或被擋下時略過。"
-
-#. 苦練首頁上方自己一張卡的講義（期中考複習）的說明；count 是題數（已格式化）
-#. js-lingui-explicit-id
-#: src/pages/Exam.tsx
-msgid "exam.featured.note"
-msgstr "期中考考過的 {count} 題，先練一輪熱身。"
 
 #. 題庫選擇頁開頭的一句說明
 #. js-lingui-explicit-id
@@ -3127,12 +3121,6 @@ msgstr "練習相關題目（{questionTotalText} 題）"
 #: src/pages/ExamHistory.tsx
 msgid "exam.history.title"
 msgstr "練習紀錄"
-
-#. 自己一張卡的講義的主要按鈕：練這一份；count 是題數（已格式化）
-#. js-lingui-explicit-id
-#: src/pages/Exam.tsx
-msgid "exam.featured.practise"
-msgstr "練這 {count} 題"
 
 #. 分類卡的按鈕：把這一類的講義一起練
 #. js-lingui-explicit-id
