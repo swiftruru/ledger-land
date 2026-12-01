@@ -25,12 +25,13 @@ import {
   isFinished,
   nextQuestion,
   restoreRun,
+  runWithin,
   selectAnswer,
   shuffleIds,
   startRun,
   summarise,
 } from '../src/features/exam/run.ts';
-import { allQuestionIds, isDynamicSet, isSetId, resolveSet } from '../src/features/exam/sets.ts';
+import { allQuestionIds, bankQuestionIds, isDynamicSet, isSetId, mainDecks, resolveSet } from '../src/features/exam/sets.ts';
 import { isMastered, MASTERY_STREAK, picksOf, statsOf, unsureIdsOf, wrongIdsOf } from '../src/features/exam/stats.ts';
 import {
   DEFAULT_MOCK_SETTINGS,
@@ -95,6 +96,17 @@ describe('run', () => {
     expect(summarise(r)).toEqual({ total: 3, answered: 3, correct: 2, wrongIds: [Q[0]!.id], unanswered: 0, retried: 0, fixedIds: [] });
     expect(isCorrectChoice(['B', 'C'], 'B')).toBe(true);
     expect(isCorrectChoice(['B'], null)).toBe(false);
+  });
+
+  it('runWithin：一輪的每一格（含答錯後再出現的格子）都在集合裡才算；空的一輪算在裡面（2026-12-01，首頁判斷存下來的「全部」一輪）', () => {
+    const r = startRun({ key: 'k', questions: Q, order: 'handout', bankRev: 1 });
+    const ids = new Set(Q.map((x) => x.id));
+    expect(runWithin(r, ids)).toBe(true);
+    const again = { ...r, questionIds: [Q[0]!.id, Q[1]!.id, `${Q[0]!.id}~2`, Q[2]!.id] };
+    expect(runWithin(again, ids)).toBe(true);
+    expect(runWithin(again, new Set([Q[1]!.id, Q[2]!.id]))).toBe(false);
+    expect(runWithin({ ...r, questionIds: [Q[0]!.id, 'hq_zzzzzzzz'] }, ids)).toBe(false);
+    expect(runWithin({ ...r, questionIds: [] }, new Set())).toBe(true);
   });
 
   it('還原：題目不見了整輪重來；rev 變了的題作廢重答並退到第一個沒確認的題', () => {
@@ -251,6 +263,27 @@ const index: HandoutManifestEntry = {
   review: { excluded: 0, check: 0, file: 'content/zh-TW/handout_review.x.json' },
 };
 
+/** 有 featured 的講義（期末那種的「期中考複習」，2026-12-01）：order 排最前面、不算進「全部」 */
+const starred: HandoutManifestEntry = {
+  ...index,
+  id: 'final',
+  questionCount: 4,
+  decks: [
+    ...index.decks,
+    {
+      id: 'd3',
+      order: 0,
+      code: '複習',
+      title: '複習卷',
+      questionCount: 1,
+      source: 'csv',
+      featured: true,
+      sections: [{ id: 'd3s1', title: '複習卷', questionIds: ['hq_ccccccc1'] }],
+      file: 'content/zh-TW/handout_d3.x.json',
+    },
+  ],
+};
+
 describe('sets 與 stats', () => {
   it('題組：全部依講義順序；講義；段；錯過的與不熟的只含這台裝置挑出來的題', () => {
     const none = { wrongIds: new Set<string>(), unsureIds: new Set<string>() };
@@ -265,6 +298,21 @@ describe('sets 與 stats', () => {
     for (const page of ['teacher', 'list', 'browse', 'mock']) expect(isSetId(page)).toBe(false);
     expect(isSetId('unsure')).toBe(true);
     expect(isSetId('d1s10')).toBe(true);
+  });
+
+  it('featured 的講義（2026-12-01）不算進「全部」：allQuestionIds 與 all 題組沒有它、bankQuestionIds 有；錯過的與不熟的可以含它的題；它自己的講義題組照舊', () => {
+    const none = { wrongIds: new Set<string>(), unsureIds: new Set<string>() };
+    expect(mainDecks(starred).map((d) => d.id)).toEqual(['d1', 'd2']);
+    expect(allQuestionIds(starred)).toEqual(['hq_aaaaaaa1', 'hq_aaaaaaa2', 'hq_bbbbbbb1']);
+    expect(bankQuestionIds(starred)).toEqual(['hq_ccccccc1', 'hq_aaaaaaa1', 'hq_aaaaaaa2', 'hq_bbbbbbb1']);
+    expect(resolveSet(starred, 'all', none)).toMatchObject({ kind: 'all', deckIds: ['d1', 'd2'], questionIds: ['hq_aaaaaaa1', 'hq_aaaaaaa2', 'hq_bbbbbbb1'] });
+    const picks = { wrongIds: new Set(['hq_ccccccc1', 'hq_aaaaaaa1']), unsureIds: new Set(['hq_ccccccc1']) };
+    expect(resolveSet(starred, 'wrong', picks)).toMatchObject({ kind: 'wrong', deckIds: ['d3', 'd1'], questionIds: ['hq_ccccccc1', 'hq_aaaaaaa1'] });
+    expect(resolveSet(starred, 'unsure', picks)).toMatchObject({ kind: 'unsure', deckIds: ['d3'], questionIds: ['hq_ccccccc1'] });
+    expect(resolveSet(starred, 'd3', none)).toMatchObject({ kind: 'deck', deckIds: ['d3'], questionIds: ['hq_ccccccc1'], title: '複習卷' });
+    // 沒有 featured 的題庫（期中那種）：全部就是整個題庫
+    expect(bankQuestionIds(index)).toEqual(allQuestionIds(index));
+    expect(mainDecks(index).map((d) => d.id)).toEqual(['d1', 'd2']);
   });
 
   it('分類題組（g1）：講義依類內的順序、段依原順序；沒有分類的題庫與不存在的類回 null', () => {

@@ -3,6 +3,7 @@
 // 一進來只打開一段（接著讀的那一題所在的段；從閱讀頁回來時是剛才那一題的段），其餘收著，收著的段不畫題目列。
 // 搜尋框（2026-11-06）：用關鍵字找題（search.ts），搜尋中不顯示開始卡、比中的段落全部打開，題目列多一行比中的地方的摘錄。
 // 列印：按「列印」或瀏覽器自己的列印時，才把這個範圍的完整題目畫出來（.ll-exam-browse__print，只在列印時顯示）。
+// 「全部」不含 featured 的講義（2026-12-01，期中考複習）：清單與「全部 N」的數字只算 18 份講義；膠囊仍列全部講義，選了它才列它。
 import { useLingui } from '@lingui/react/macro';
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -36,6 +37,7 @@ import { excerptOf, highlightOf, matchesTerms, type SearchIndex } from './search
 import { bankPath } from './bank.ts';
 import { deckCodeLabel, deckName, positionLabel } from './deck-label.ts';
 import { ALL_SCOPE, lastIn, orderOf, readCountOf, resumeTarget, visibleIds, type BrowsePos, type ShowFilter } from './reading.ts';
+import { allQuestionIds, mainDecks } from './sets.ts';
 
 export interface BrowseListProps {
   index: HandoutManifestEntry;
@@ -94,7 +96,8 @@ export function BrowseList({
   const locale = useLocale();
   const n = (x: number) => formatNumber(x, locale);
   const decks = [...index.decks].sort((a, b) => a.order - b.order);
-  const shown = decks.filter((d) => scope === ALL_SCOPE || d.id === scope);
+  // 全部只列「全部」的講義（不含 featured 的）；選一份講義就只列那一份
+  const shown = scope === ALL_SCOPE ? mainDecks(index) : decks.filter((d) => d.id === scope);
   const scopeDeck = scope === ALL_SCOPE ? null : (shown[0] ?? null);
   const order = orderOf(index, scope);
   const readCount = readCountOf(order, read);
@@ -256,7 +259,11 @@ export function BrowseList({
             options={[
               {
                 value: ALL_SCOPE,
-                label: t({ id: 'exam.browse.deck.all', message: `全部 ${n(index.questionCount)}`, comment: '背題瀏覽頁的講義篩選：全部；count 已格式化' }),
+                label: t({
+                  id: 'exam.browse.deck.all',
+                  message: `全部 ${n(allQuestionIds(index).length)}`,
+                  comment: '背題瀏覽頁的講義篩選：全部（不含 featured 的講義）；count 已格式化',
+                }),
               },
               ...decks.map((d) => ({ value: d.id, label: <span className="ll-num">{d.code}</span>, ariaLabel: deckCode(d) ?? d.title })),
             ]}

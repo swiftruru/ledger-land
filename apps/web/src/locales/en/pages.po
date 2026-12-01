@@ -212,12 +212,6 @@ msgstr "{usageKb} KB"
 msgid "about.license.name"
 msgstr "The name and logo of LedgerLand 會計樂園 are reserved and not covered by the open source licences."
 
-#. 苦練首頁第 1 步的說明後面多的一句：featured 的講義（期中考複習）排在題目清單最前面；title 是它的名稱（中文，標 lang）、count 是題數（已格式化）
-#. js-lingui-explicit-id
-#: src/pages/Exam.tsx
-msgid "exam.step.read.featured"
-msgstr "The {count} questions of <0>{title}</0> come first in the list, a good warm-up."
-
 #. js-lingui-explicit-id
 #: src/pages/Backup.tsx
 msgid "backup.mode.inApp"
@@ -705,9 +699,9 @@ msgstr "All"
 msgid "exam.random.all"
 msgstr "All"
 
-#. 背題瀏覽頁的講義篩選：全部；count 已格式化
+#. 背題瀏覽頁的講義篩選：全部（不含 featured 的講義）；count 已格式化
 #. js-lingui-explicit-id
-#. placeholder {0}: n(index.questionCount)
+#. placeholder {0}: n(allQuestionIds(index).length)
 #. placeholder {0}: n(sum.total)
 #: src/features/exam/BrowseList.tsx
 #: src/pages/ExamMock.tsx
@@ -1063,6 +1057,12 @@ msgstr "Cancel"
 #: src/pages/Backup.tsx
 msgid "backup.preview.exam"
 msgstr "It also carries the practice record of {previewExam} midterm drill questions."
+
+#. 題庫選擇頁的卡：講義數與題數下面一行，featured 的講義（期中考複習）另外算；title 是它的名稱（中文，標 lang）、count 是題數（已格式化）
+#. js-lingui-explicit-id
+#: src/pages/ExamBanks.tsx
+msgid "exam.banks.featured"
+msgstr "Plus <0>{title}</0>: {count} questions"
 
 #. 期中考題庫首頁的一句說明
 #. js-lingui-explicit-id
@@ -1960,6 +1960,12 @@ msgstr "Carry on ({readName})"
 #: src/features/exam/BrowseReader.tsx
 msgid "exam.browse.end.next"
 msgstr "Go on to {nextName}"
+
+#. 苦練首頁第 1 步的按鈕：接著讀 featured 的講義（期中考複習）；title 是它的名稱（中文，標 lang）
+#. js-lingui-explicit-id
+#: src/pages/Exam.tsx
+msgid "exam.step.read.featured.resume"
+msgstr "Continue <0>{title}</0>"
 
 #. 安裝教學頁：沒有安裝功能的瀏覽器（Firefox、電腦版 Safari）的卡片標題
 #. js-lingui-explicit-id
@@ -3095,6 +3101,12 @@ msgstr "Every number on this site, including balances, the three statements, the
 msgid "stack.node.icons.role"
 msgstr "Line icons. They are written straight into the page at build time, with no extra request and no icon font."
 
+#. 苦練首頁第 2 步的按鈕：練 featured 的講義（期中考複習）；title 是它的名稱（中文，標 lang）、count 是題數（已格式化）
+#. js-lingui-explicit-id
+#: src/pages/Exam.tsx
+msgid "exam.start.featured"
+msgstr "Practise <0>{title}</0> ({count} questions)"
+
 #. 按鈕：錯題複習今天要練的題；count 已格式化
 #. js-lingui-explicit-id
 #. placeholder {0}: n(stats.due)
@@ -3196,6 +3208,12 @@ msgstr "Once you answer your first question, this page starts tracking how much 
 #: src/pages/Exam.tsx
 msgid "exam.start.resume"
 msgstr "Continue in handout order (question {0})"
+
+#. 苦練首頁第 2 步的按鈕：featured 的講義（期中考複習）有做到一半的一輪；title 是它的名稱（中文，標 lang）、no 是題號（已格式化）
+#. js-lingui-explicit-id
+#: src/pages/Exam.tsx
+msgid "exam.start.featured.resume"
+msgstr "Continue <0>{title}</0> (question {no})"
 
 #. 給老師的頁面開頭的話：謙遜、請教的語氣
 #. js-lingui-explicit-id
@@ -3523,6 +3541,12 @@ msgstr "Thank you to the teacher for agreeing to be named here."
 #: src/pages/Credits.tsx
 msgid "eggs.dedication.text"
 msgstr "Thank you to the teacher for turning accounting into a story I could follow; thank you to everyone who raised a hand in class, your questions became many of these levels; and thank you, for reading this far."
+
+#. 苦練首頁第 1 步的按鈕：讀 featured 的講義（期中考複習），還沒讀過或都讀完了；title 是它的名稱（中文，標 lang）
+#. js-lingui-explicit-id
+#: src/pages/Exam.tsx
+msgid "exam.step.read.featured.go"
+msgstr "Read <0>{title}</0>"
 
 #. 背題瀏覽的結束卡：到了範圍的最後一題，但還有題沒讀
 #. js-lingui-explicit-id

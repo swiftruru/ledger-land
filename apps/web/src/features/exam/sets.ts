@@ -5,6 +5,8 @@
 // 分五個角色，整個角色一起練，題依講義順序；期中題庫沒有角色）、
 // formula:<公式 ID>（一條會計公式的相關講義題，2026-11-07；題目清單來自公式索引，依講義順序）。
 // teacher、list、browse、mock 是苦練區其他頁面的路由，不是題組。
+// featured 的講義（2026-12-01，期末題庫的「期中考複習」）自己一條線：不算進「全部」（all、allQuestionIds、mainDecks），
+// 自己的講義題組（d19）照舊；依紀錄挑題的 wrong 與 unsure、以及 formula 與 role 的過濾用整個題庫（bankQuestionIds），期中考題答錯一樣會被安排複習。
 import type { Locale } from '@ledgerland/i18n';
 import {
   titleIn,
@@ -54,9 +56,22 @@ export interface SetPicks {
   wrongOrder?: readonly string[];
 }
 
-/** 講義順序的全部題目 ID */
+const sortedDecks = (index: HandoutManifestEntry): HandoutDeckEntry[] => [...index.decks].sort((a, b) => a.order - b.order);
+const idsOf = (decks: readonly HandoutDeckEntry[]): string[] => decks.flatMap((d) => d.sections.flatMap((s) => s.questionIds));
+
+/** 「全部」的講義：依 order 排序、不含 featured 的（期末的 18 份講義；期中題庫沒有 featured 的講義，就是全部） */
+export function mainDecks(index: HandoutManifestEntry): HandoutDeckEntry[] {
+  return sortedDecks(index).filter((d) => d.featured !== true);
+}
+
+/** 講義順序的全部題目 ID。全部＝不含 featured 的講義（2026-12-01）：首頁的進度、依講義順序練、隨機抽、背題瀏覽的「全部」、模擬考的「全部講義」都用這個 */
 export function allQuestionIds(index: HandoutManifestEntry): string[] {
-  return [...index.decks].sort((a, b) => a.order - b.order).flatMap((d) => d.sections.flatMap((s) => s.questionIds));
+  return idsOf(mainDecks(index));
+}
+
+/** 整個題庫的題目 ID（含 featured 的講義，依 order）：紀錄的過濾（bank.ts）、錯題與不熟的題組、錯題清單與練習紀錄用這個 */
+export function bankQuestionIds(index: HandoutManifestEntry): string[] {
+  return idsOf(sortedDecks(index));
 }
 
 /**
@@ -70,20 +85,20 @@ export function resolveSet(
   formulas?: readonly FormulaIndexEntry[],
   locale: Locale = 'zh-TW',
 ): ExamSet | null {
-  const decks = [...index.decks].sort((a, b) => a.order - b.order);
-  if (setId === 'all') return { id: setId, kind: 'all', deckIds: decks.map((d) => d.id), questionIds: allQuestionIds(index) };
+  const decks = sortedDecks(index);
+  if (setId === 'all') return { id: setId, kind: 'all', deckIds: mainDecks(index).map((d) => d.id), questionIds: allQuestionIds(index) };
   const formulaId = formulaIdOfSet(setId);
   if (formulaId !== null) {
     const formula = formulas?.find((f) => f.id === formulaId);
     if (!formula) return null;
     const wanted = new Set(formula.questionIds);
-    const ids = allQuestionIds(index).filter((id) => wanted.has(id));
+    const ids = bankQuestionIds(index).filter((id) => wanted.has(id));
     const deckIds = decks.filter((d) => d.sections.some((s) => s.questionIds.some((id) => wanted.has(id)))).map((d) => d.id);
     return { id: setId, kind: 'formula', deckIds, questionIds: ids, title: formula.label, formulaId };
   }
   if (setId === 'wrong' || setId === 'unsure') {
     const picked = setId === 'wrong' ? picks.wrongIds : picks.unsureIds;
-    const inBank = allQuestionIds(index);
+    const inBank = bankQuestionIds(index);
     const bank = new Set(inBank);
     const ordered = setId === 'wrong' ? picks.wrongOrder : undefined;
     const ids = ordered ? ordered.filter((id) => picked.has(id) && bank.has(id)) : inBank.filter((id) => picked.has(id));
@@ -106,7 +121,7 @@ export function resolveSet(
   if (role) {
     // 角色的題散在各份講義裡：照講義順序挑出屬於這個角色的，講義只載有這些題的
     const wanted = new Set(role.questionIds);
-    const ids = allQuestionIds(index).filter((id) => wanted.has(id));
+    const ids = bankQuestionIds(index).filter((id) => wanted.has(id));
     const deckIds = decks.filter((d) => d.sections.some((s) => s.questionIds.some((id) => wanted.has(id)))).map((d) => d.id);
     return { id: setId, kind: 'role', deckIds, questionIds: ids, title: titleIn(role.title, locale), role };
   }

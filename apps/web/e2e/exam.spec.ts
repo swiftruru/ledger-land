@@ -16,6 +16,7 @@
 // 期末考苦練的介面（2026-11-29）：十八份講義的篩選與範圍排成好幾欄的格子、模擬考範圍下面寫講義名稱、練習頁與錯題清單用講義名稱、只有一段的講義不列各段、
 // 回饋面板寫出正解選項的全文、期末考模擬考每題預設 90 秒、首頁依交易性質分六類（一類一張可展開的卡，整類一起練 /exam/final/g1/）、
 // 依利害關係人的角色練（一張卡五個角色，一個角色的題一起練 /exam/final/r1/）。
+// 期中考複習自成一條線（2026-12-01）：「全部」只算 18 份講義；首頁第 1、2 步各一顆按鈕；錯題複習、錯題清單與模擬考的膠囊仍含它。
 // 題目內容從建置好的快照讀（content-manifest 的 handouts 與講義檔），測試不寫死任何講義文字。
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { badgeTotals, waitForApp, waitForSw } from './helpers.ts';
@@ -33,7 +34,7 @@ interface Deck {
   }[];
   /** csv 是老師的考卷合成的（2026-11-30） */
   source?: 'pptx' | 'csv';
-  /** 不歸分類、order 排最前面、第 1 步的說明提到它（2026-12-01，期中考複習） */
+  /** 不歸分類、不算進「全部」、首頁第 1 步與第 2 步各自一顆按鈕（2026-12-01，期中考複習） */
   featured?: true;
   file: string;
   /** 對到的實驗室故事步（期末 18 份講義，2026-11-29） */
@@ -1629,9 +1630,9 @@ test.describe('期末考苦練的介面', () => {
     await expect.poll(() => columnsOf(scopeGroup(page)), { timeout: 5000 }).toBeGreaterThanOrEqual(3);
     expect(await columnsOf(scopeGroup(page))).toBeLessThan(19);
     expect(await fitsParent(scopeGroup(page))).toBe(true);
-    // 切到「各份講義」預設選第一份（依 order，2026-12-01 起是期中考複習）；再點講義 9
-    const firstDeck = [...idx.decks].sort((x, y) => x.order - y.order)[0]!;
-    await expect(scopeGroup(page).getByRole('radio', { name: firstDeck.title, exact: true })).toBeChecked();
+    // 切到「各份講義」預設選第一份講義（依 order、跳過 featured 的期中考複習，2026-12-01）；再點講義 9
+    const firstDeck = [...idx.decks].sort((x, y) => x.order - y.order).find((d) => d.featured !== true)!;
+    await expect(scopeGroup(page).getByRole('radio', { name: `講義 ${firstDeck.code}`, exact: true })).toBeChecked();
     await scopeGroup(page)
       .getByRole('radio', { name: `講義 ${d9.code}` })
       .click();
@@ -1839,14 +1840,14 @@ test.describe('期末考苦練的介面', () => {
     await expect(page.locator('.ll-exam-q__source')).toContainText(d9.title);
   });
 
-  test('期中考複習併進先讀題（2026-12-01）：首頁沒有自己一張卡、第 1 步的說明多一句、分類區沒有它；背題瀏覽的清單與篩選膠囊排第一、「從第一題開始讀」進它的第一題；練習頁與閱讀頁只有名稱與「第 N 題」；模擬考各份講義第一顆是「期中考」、可讀名稱是名稱', async ({
+  test('期中考複習自成一條線（2026-12-01）：「全部」是 18 份講義；首頁第 1、2 步各一顆按鈕、各自記位置；背題瀏覽的「全部」不列它、膠囊仍在；答錯的題進錯題複習；模擬考各份講義預設講義 1；題庫選擇頁另有一行', async ({
     page,
     request,
   }) => {
     const idx = await index(request, 'final');
     const decks = [...idx.decks].sort((a, b) => a.order - b.order);
     const featured = decks.filter((d) => d.featured === true);
-    test.skip(featured.length === 0, '期末題庫沒有排最前面的講義（manifest 的 featured）時不跑');
+    test.skip(featured.length === 0, '期末題庫沒有 featured 的講義（manifest 的 featured）時不跑');
     // 只有一份：d19「期中考複習」，兩份期中考考卷合成的 80 題（source csv）、一段、order 排在 18 份講義前面；不在任何分類、也沒有角色
     expect(featured).toHaveLength(1);
     const f = featured[0]!;
@@ -1859,27 +1860,41 @@ test.describe('期末考苦練的介面', () => {
     expect(decks.indexOf(f)).toBe(0);
     expect(idx.groups!.some((g) => g.deckIds.includes(f.id))).toBe(false);
     expect(idx.groups!.map((g) => g.id)).not.toContain('g7');
-    const fIds = new Set(f.sections[0]!.questionIds);
-    expect(idx.roles!.flatMap((r) => r.questionIds).some((id) => fIds.has(id))).toBe(false);
+    const fIds = f.sections[0]!.questionIds;
+    const fIdSet = new Set(fIds);
+    expect(idx.roles!.flatMap((r) => r.questionIds).some((id) => fIdSet.has(id))).toBe(false);
+    // 「全部」是其餘 18 份講義（manifest 的 questionCount 仍是整個題庫）
+    const main = decks.filter((d) => d.featured !== true);
+    expect(main).toHaveLength(18);
+    const mainCount = main.reduce((sum, d) => sum + d.questionCount, 0);
+    expect(mainCount).toBe(idx.questionCount - f.questionCount);
+    const d1 = main[0]!;
+    const d1First = d1.sections[0]!.questionIds[0]!;
     const fQuestions = await deckQuestions(request, f);
-    const fFirst = fQuestions.get(f.sections[0]!.questionIds[0]!)!;
+    const fFirst = fQuestions.get(fIds[0]!)!;
     await clearAll(page);
     await page.goto(`${FINAL}/`);
     await waitForApp(page);
-    // 首頁：沒有自己一張卡（PR 170 的做法，使用者 2026-12-01 不要）；第 1 步「先讀題」的說明後面多一句、名稱標 lang；不寫期末會考什麼
-    await expect(page.getByTestId(`exam-featured-${f.id}`)).toHaveCount(0);
+    // 首頁第 1 步：沒有自己一張卡、沒有那一句說明；「從第一題開始讀」連到講義 1 的第一題；期中考複習自己一顆，連到它的第一題（範圍是它）
     await expect(page.locator('[data-testid^="exam-featured-"]')).toHaveCount(0);
-    const note = page.getByTestId('exam-step-read').locator('.ll-exam-hero__note');
-    await expect(note).toContainText('還沒看過題目的話從這裡開始');
-    const sentence = page.getByTestId('exam-step-read-featured');
-    await expect(sentence).toHaveText(` ${f.title}的 ${f.questionCount} 題排在清單最前面，可以先從那裡熱身。`);
-    await expect(sentence.locator('[lang="zh-TW"]')).toHaveText(f.title);
+    await expect(page.getByTestId('exam-step-read-featured')).toHaveCount(0);
     await expect(page.getByTestId('exam-step-read')).not.toContainText('考卷');
     await expect(page.getByTestId('exam-step-read')).not.toContainText('A 卷');
-    // 還沒讀：「從第一題開始讀」連到它的第一題（全部題目依 order，它排第一）
     const readGo = page.getByTestId('exam-read-go');
     await expect(readGo).toHaveText('從第一題開始讀');
-    await expect(readGo).toHaveAttribute('href', new RegExp(`${FINAL}/browse/\\?q=${fFirst.id}$`));
+    await expect(readGo).toHaveAttribute('href', new RegExp(`${FINAL}/browse/\\?q=${d1First}$`));
+    const readFeatured = page.getByTestId(`exam-read-featured-${f.id}`);
+    await expect(readFeatured).toHaveText(`讀${f.title}`);
+    await expect(readFeatured.locator('[lang="zh-TW"]')).toHaveText(f.title);
+    await expect(readFeatured).toHaveAttribute('href', new RegExp(`${FINAL}/browse/\\?deck=${f.id}&q=${fFirst.id}$`));
+    await expect(page.getByTestId('exam-read-count')).toHaveText('還沒開始讀');
+    // 第 2 步：「依講義順序練」之後是「練期中考複習（80 題）」，連到它的練習頁
+    await expect(page.getByTestId('exam-start-order')).toHaveText('依講義順序練');
+    const startFeatured = page.getByTestId(`exam-start-featured-${f.id}`);
+    await expect(startFeatured).toHaveText(`練${f.title}（${f.questionCount} 題）`);
+    await expect(startFeatured.locator('[lang="zh-TW"]')).toHaveText(f.title);
+    await expect(startFeatured).toHaveAttribute('href', new RegExp(`${FINAL}/${f.id}/$`));
+    await expect(page.getByTestId('exam-progress')).toHaveText('還沒開始練');
     // 分類區：六張卡、沒有第七類、沒有「期中考複習」的卡或列；也沒有頂層的講義清單
     await expect(page.locator('.ll-exam-deck[data-testid^="exam-group-"]')).toHaveCount(idx.groups!.length);
     await expect(page.getByTestId('exam-group-g7')).toHaveCount(0);
@@ -1887,8 +1902,8 @@ test.describe('期末考苦練的介面', () => {
     await expect(page.getByTestId(`exam-deck-${f.id}`)).toHaveCount(0);
     await expect(page.getByTestId('exam-deck-rows')).toHaveCount(0);
     await expect(page.getByText('份考卷')).toHaveCount(0);
-    // 點「從第一題開始讀」：閱讀頁的第一題在期中考複習裡，來源列是名稱加「第 1 題」，不是講義與頁次
-    await readGo.click();
+    // 點「讀期中考複習」：閱讀頁的第一題在它裡面，來源列是名稱加「第 1 題」，不是講義與頁次；範圍是它（共 80 題）
+    await readFeatured.click();
     await waitForApp(page);
     await expect(page.getByTestId('exam-reader')).toHaveAttribute('data-question', fFirst.id);
     const source = page.locator('.ll-exam-q__source');
@@ -1896,58 +1911,96 @@ test.describe('期末考苦練的介面', () => {
     await expect(source).toContainText('第 1 題');
     await expect(source).not.toContainText('講義');
     await expect(source).not.toContainText('頁');
-    // 讀完第 1 題再回首頁：「接著讀」寫它的名稱，不寫「講義 期中考」（deck-label.ts 的 deckName）
-    const fSecond = f.sections[0]!.questionIds[1]!;
+    await expect(page.getByTestId('exam-reader-pos')).toContainText(`／${f.questionCount}`);
+    // 讀完第 1 題再回首頁：「全部」的已讀不動、它的按鈕變「接著讀」指第 2 題、「從第一題開始讀」不變
+    const fSecond = fIds[1]!;
     await page.getByTestId('exam-reader-done').click();
     await expect(page.getByTestId('exam-reader')).toHaveAttribute('data-question', fSecond);
     await page.goto(`${FINAL}/`);
     await waitForApp(page);
-    await expect(readGo).toHaveText(`接著讀（${f.title}）`);
-    await expect(readGo).toHaveAttribute('href', new RegExp(`${FINAL}/browse/\\?q=${fSecond}$`));
-    await expect(page.getByTestId('exam-read-count')).toHaveText(`已讀 1／${idx.questionCount} 題`);
-    // 背題瀏覽的清單：第一個講義區塊是期中考複習、標題只有名稱；篩選膠囊「全部」之後的第一顆寫「期中考」、可讀名稱是名稱
+    await expect(page.getByTestId('exam-read-count')).toHaveText('還沒開始讀');
+    await expect(readFeatured).toHaveText(`接著讀${f.title}`);
+    await expect(readFeatured).toHaveAttribute('href', new RegExp(`${FINAL}/browse/\\?deck=${f.id}&q=${fSecond}$`));
+    await expect(readGo).toHaveText('從第一題開始讀');
+    await expect(readGo).toHaveAttribute('href', new RegExp(`${FINAL}/browse/\\?q=${d1First}$`));
+    // 它的最後一題：按「讀完了」是結束卡，沒有「接著讀講義 1」（它自己一條線，不接到 18 份講義）
+    const fLast = fIds[fIds.length - 1]!;
+    await page.goto(`${FINAL}/browse/?deck=${f.id}&q=${fLast}`);
+    await waitForApp(page);
+    await expect(page.getByTestId('exam-reader-next')).toBeDisabled();
+    await page.getByTestId('exam-reader-done').click();
+    const end = page.getByTestId('exam-reader-end');
+    await expect(end.getByRole('heading')).toHaveText('讀到最後一題了');
+    await expect(end).not.toContainText('接著讀');
+    await expect(page.getByTestId('exam-reader-end-list')).toHaveAttribute('href', new RegExp(`${FINAL}/browse/\\?deck=${f.id}$`));
+    // 背題瀏覽的清單：沒給範圍時用上次的範圍（剛才在期中考複習裡讀），點「全部」：第一個講義區塊是講義 1、沒有期中考複習的區塊；
+    // 膠囊「全部 131」、數量仍是 20、「全部」之後的第一顆是「期中考」
     await page.goto(`${FINAL}/browse/`);
     await waitForApp(page);
     const deckSections = page.locator('[data-testid^="exam-browse-deck-"]:not([data-testid^="exam-browse-deck-count-"])');
     await expect(deckSections.first()).toHaveAttribute('data-testid', `exam-browse-deck-${f.id}`);
-    await expect(deckSections.first().getByRole('heading', { level: 2 })).toHaveText(f.title);
-    await expect(deckSections.nth(1)).toHaveAttribute('data-testid', `exam-browse-deck-${decks[1]!.id}`);
-    // 它只有一段、段名和講義名相同：段落列寫「全部題目」，不把名稱重複一次（2026-12-01）；講義 1 的段落列仍是段名
-    const fSection = f.sections[0]!;
-    expect(fSection.title).toBe(f.title);
-    await expect(page.getByTestId(`exam-browse-section-${fSection.id}`).locator('summary')).toContainText('全部題目');
-    await expect(page.getByTestId(`exam-browse-section-${fSection.id}`).locator('summary')).not.toContainText(f.title);
-    const d1Section = decks[1]!.sections[0]!;
-    await expect(page.getByTestId(`exam-browse-section-${d1Section.id}`).locator('summary')).toContainText(d1Section.title);
+    await page.getByRole('radiogroup', { name: '要看哪一份講義' }).getByRole('radio').nth(0).click();
+    await expect(deckSections.first()).toHaveAttribute('data-testid', `exam-browse-deck-${d1.id}`);
+    await expect(page.getByTestId(`exam-browse-deck-${f.id}`)).toHaveCount(0);
+    await expect(page.getByTestId('exam-browse-count')).toHaveText(`已讀 0／${mainCount} 題`);
     const filterRadios = page.getByRole('radiogroup', { name: '要看哪一份講義' }).getByRole('radio');
     await expect(filterRadios).toHaveCount(decks.length + 1);
     await expect(filterRadios.nth(0)).toBeChecked();
+    await expect(filterRadios.nth(0)).toHaveText(`全部 ${mainCount}`);
     await expect(filterRadios.nth(1)).toHaveText(f.code);
     await expect(filterRadios.nth(1)).toHaveAccessibleName(f.title);
-    // 選了它：清單只有它、標題只有名稱
+    // 選了它：清單只有它、標題只有名稱、已讀 2／80
     await page.goto(`${FINAL}/browse/?deck=${f.id}`);
     await waitForApp(page);
     await expect(page.getByRole('radiogroup', { name: '要看哪一份講義' }).getByRole('radio', { name: f.title })).toBeChecked();
     await expect(page.getByTestId(`exam-browse-deck-${f.id}`).getByRole('heading', { level: 2 })).toHaveText(f.title);
     await expect(deckSections).toHaveCount(1);
-    // 練習頁：標題只有名稱、第 1 題共 80 題、沒有角色標籤
+    await expect(page.getByTestId('exam-browse-count')).toHaveText(`已讀 2／${f.questionCount} 題`);
+    // 練習頁：標題只有名稱、第 1 題共 80 題、沒有角色標籤；答錯第 1 題再到下一題
     await page.goto(`${FINAL}/${f.id}/`);
     await waitForApp(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(f.title);
     await expect(card(page)).toContainText(`第 1 題，共 ${f.questionCount} 題`);
     await expect(page.getByTestId('exam-role-tag')).toHaveCount(0);
-    // 模擬考（範圍種類選「各份講義」）：第一顆膠囊寫「期中考」、可讀名稱是名稱、切過去預設就是它；下面寫的也是名稱
+    await answerOne(page, fFirst, false);
+    await goNext(page);
+    // 回首頁：它的按鈕寫「繼續練期中考複習（第 2 題）」，「全部」的進度不動（還沒開始練）；答錯的題進了錯題複習
+    await page.goto(`${FINAL}/`);
+    await waitForApp(page);
+    await expect(startFeatured).toHaveText(`繼續練${f.title}（第 2 題）`);
+    await expect(page.getByTestId('exam-start-order')).toHaveText('依講義順序練');
+    await expect(page.getByTestId('exam-progress')).toHaveText('還沒開始練');
+    await expect(page.getByTestId('exam-wrong-counts')).toHaveText('待訂正 1 題、複習中 0 題、已熟練 0 題');
+    await expect(page.getByTestId('exam-start-wrong')).toHaveText('練今天的錯題（1 題）');
+    await page.goto(`${FINAL}/list/`);
+    await waitForApp(page);
+    await expect(page.getByTestId('exam-list-progress')).toHaveText('答錯過 1 題，已熟練 0 題');
+    await expect(page.getByTestId(`exam-list-deck-${f.id}`)).toBeVisible();
+    await expect(page.getByTestId(`exam-list-deck-${f.id}`)).toContainText(fFirst.topic);
+    // 模擬考（範圍種類選「各份講義」）：第一顆膠囊仍是「期中考」、可讀名稱是名稱，但預設選的是講義 1；全部講義仍共 40 題
     await page.goto(`${FINAL}/mock/`);
     await waitForApp(page);
+    await expect(page.getByTestId('exam-mock-plan')).toContainText('共 40 題');
     await scopeKind(page).getByRole('radio', { name: '各份講義' }).click();
     const radios = scopeGroup(page).getByRole('radio');
     await expect(radios).toHaveCount(decks.length);
     await expect(radios.first()).toHaveText(f.code);
     await expect(radios.first()).toHaveAccessibleName(f.title);
-    await expect(radios.first()).toBeChecked();
+    await expect(radios.first()).not.toBeChecked();
+    await expect(scopeGroup(page).getByRole('radio', { name: `講義 ${d1.code}`, exact: true })).toBeChecked();
+    await expect(page.getByTestId('exam-mock-scope-name')).toHaveText(`講義 ${d1.code} ${d1.title}`);
+    await radios.first().click();
     await expect(page.getByTestId('exam-mock-scope-name')).toHaveText(f.title);
-    await expect(page.getByTestId('exam-mock-scope-name')).not.toContainText('講義');
     await expect(page.getByTestId('exam-mock-plan')).toContainText('共 40 題');
+    // 題庫選擇頁：期末卡寫 18 份講義與 131 題、另有一行寫期中考複習 80 題；期中卡沒有那一行
+    await page.goto('/exam/');
+    await waitForApp(page);
+    await expect(page.getByTestId('exam-bank-size-final')).toHaveText(`${main.length} 份講義、${mainCount} 題`);
+    await expect(page.getByTestId('exam-bank-featured-final')).toHaveText(`另有${f.title} ${f.questionCount} 題`);
+    await expect(page.getByTestId('exam-bank-featured-final').locator('[lang="zh-TW"]')).toHaveText(f.title);
+    await expect(page.getByTestId('exam-bank-featured-midterm')).toHaveCount(0);
+    const midterm = await index(request);
+    await expect(page.getByTestId('exam-bank-size-midterm')).toHaveText(`${midterm.decks.length} 份講義、${midterm.questionCount} 題`);
   });
 
   test('依角色練：五個角色每題恰好屬於一個；首頁的角色卡一角色一列、進度句、連到 /exam/final/r1/；練一個角色的標題是「角色：名稱」、題數是這個角色的；期中考沒有角色卡', async ({

@@ -13,7 +13,7 @@ import { DayChart } from '../features/exam/DayChart.tsx';
 import { deviceClock } from '../features/exam/day.ts';
 import { getExamDb, type ExamAttempt, type QuestionState } from '../features/exam/db.ts';
 import { accuracyOf, dailyOf, streakOf, weekCompare, windowOf, type DayRow } from '../features/exam/history.ts';
-import { allQuestionIds } from '../features/exam/sets.ts';
+import { bankQuestionIds } from '../features/exam/sets.ts';
 import { statsOf, wrongStatsOf } from '../features/exam/stats.ts';
 import { useExamBank } from '../features/exam/useExamBank.ts';
 import { loadHandoutIndex, type HandoutManifestEntry } from '../lib/content.ts';
@@ -148,7 +148,8 @@ function History() {
               comment: '練習紀錄：近 7 天的答對率比前 7 天低；diff 是百分點（已格式化）',
             })
           : t({ id: 'exam.history.week.same', message: '答對率和前 7 天差不多', comment: '練習紀錄：近 7 天的答對率和前 7 天相差不到 1 個百分點' });
-  const order = allQuestionIds(index);
+  // 統計看整個題庫（含 featured 的講義，2026-12-01）
+  const order = bankQuestionIds(index);
   const stats = statsOf(order, states, clock);
   const wrong = wrongStatsOf(order, states, clock);
   const listed = [...days].reverse().filter((d) => d.answered > 0);

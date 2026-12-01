@@ -3,7 +3,7 @@
 // 路徑、把全裝置的紀錄過濾成某個題庫的（ledgerland-exam 是一份，題目 ID 全站唯一，所以用題庫的題目 ID 集合過濾就好；資料庫不升版本）。
 import type { HandoutManifestEntry } from '../../lib/content.ts';
 import type { ExamAttempt, QuestionState } from './db.ts';
-import { allQuestionIds } from './sets.ts';
+import { bankQuestionIds } from './sets.ts';
 
 /** 期中考題庫的 ID：它的一輪鍵、偏好鍵與徽章 ID 都不帶題庫前綴（2026-11-29 之前只有這一個題庫，紀錄要相容） */
 export const MIDTERM_BANK = 'midterm';
@@ -17,7 +17,8 @@ export const prefKey = (bank: string, base: string): string => (bank === MIDTERM
 /** 不含語系的路徑：bankPath('final', '/mock/') 是 /exam/final/mock/ */
 export const bankPath = (bank: string, p: string): string => `/exam/${bank}${p}`;
 
-const idSetOf = (index: HandoutManifestEntry): ReadonlySet<string> => new Set(allQuestionIds(index));
+// 整個題庫的題（含 featured 的講義，2026-12-01）：紀錄不分「全部」與期中考複習，一題只要在這個題庫裡就留
+const idSetOf = (index: HandoutManifestEntry): ReadonlySet<string> => new Set(bankQuestionIds(index));
 
 /** 只留這個題庫的題的累計紀錄 */
 export function bankStates(states: ReadonlyMap<string, QuestionState>, index: HandoutManifestEntry): Map<string, QuestionState> {

@@ -4,6 +4,7 @@
 // 已讀只在閱讀頁按「讀完了」才記（read-db.ts，以題目 ID 為鍵，全站一份，所以「全部」與各份講義的數字一致）；
 // 清單上面的搜尋框用關鍵字找題（?find=，features/exam/search.ts）。
 // 在閱讀頁打開一題就記下位置（prefs.ts 的 ll:exam-browse-pos），下次回來清單最上面的卡片可以接著讀。noindex。
+// 「全部」不含 featured 的講義（2026-12-01，期中考複習；sets.ts 的 mainDecks）：它自己一個範圍，讀完沒有「接著讀下一份」，徽章也只看 18 份講義。
 import { useLingui } from '@lingui/react/macro';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
@@ -34,6 +35,7 @@ import {
   type ShowFilter,
 } from '../features/exam/reading.ts';
 import { buildSearchIndex, matchingIds, searchTerms } from '../features/exam/search.ts';
+import { mainDecks } from '../features/exam/sets.ts';
 import { useExamBank } from '../features/exam/useExamBank.ts';
 import { formulasOfQuestion } from '../features/formulas/catalogue.ts';
 import { useFormulaIndex } from '../features/formulas/useFormulaIndex.ts';
@@ -137,8 +139,10 @@ function Browse({ index, questions, initialMarks }: { index: HandoutManifestEntr
   // 網址沒給範圍時用上次的範圍
   const listScope = scopeOf(index, search.get('deck') ?? pos.scope);
   const current = questions.get(search.get('q') ?? '');
-  // 閱讀頁：題目不在網址的範圍裡（例如貼來的連結）就用全部
-  const scope = current && !orderOf(index, listScope).includes(current.id) ? ALL_SCOPE : listScope;
+  // 閱讀頁：題目不在網址的範圍裡（例如貼來的連結）就用全部；題目在 featured 的講義裡（它不在「全部」裡）就用那一份
+  const currentDeckEntry = current ? index.decks.find((d) => d.id === current.deck) : undefined;
+  const scope =
+    current && !orderOf(index, listScope).includes(current.id) ? (currentDeckEntry?.featured === true ? currentDeckEntry.id : ALL_SCOPE) : listScope;
   const order = orderOf(index, scope);
 
   // 關鍵字搜尋（?find=）：清單只列比中的題，閱讀頁的上一題與下一題也只在結果裡走
@@ -182,7 +186,7 @@ function Browse({ index, questions, initialMarks }: { index: HandoutManifestEntr
     void db.put([mark]);
     // 讀題的兩枚徽章：讀完一份、讀遍題庫（features/badges/exam.ts）
     void awardExamBadges(bank, {
-      read: { decks: index.decks.map((d) => d.sections.flatMap((sec) => sec.questionIds)), readIds: new Set([...read, q.id]) },
+      read: { decks: mainDecks(index).map((d) => d.sections.flatMap((sec) => sec.questionIds)), readIds: new Set([...read, q.id]) },
     }).then((award) => {
       if (award.added.length > 0) setNewBadges(award.added);
     });
@@ -201,7 +205,7 @@ function Browse({ index, questions, initialMarks }: { index: HandoutManifestEntr
     savePos(
       withoutPositions(
         before,
-        index.decks.filter((d) => scope === ALL_SCOPE || d.id === scope).map((d) => d.id),
+        (scope === ALL_SCOPE ? mainDecks(index) : index.decks.filter((d) => d.id === scope)).map((d) => d.id),
         ids,
       ),
     );
@@ -217,7 +221,9 @@ function Browse({ index, questions, initialMarks }: { index: HandoutManifestEntr
     const deck = decks.find((d) => d.id === current.deck);
     const section = deck?.sections.find((s) => s.id === current.section);
     const scopeDeck = scope === ALL_SCOPE ? null : (decks.find((d) => d.id === scope) ?? null);
-    const nextDeck = scopeDeck ? (decks[decks.indexOf(scopeDeck) + 1] ?? null) : null;
+    // 讀完一份接著讀下一份：只在「全部」的講義之間走，featured 的講義（期中考複習）沒有下一份
+    const main = mainDecks(index);
+    const nextDeck = scopeDeck && scopeDeck.featured !== true ? (main[main.indexOf(scopeDeck) + 1] ?? null) : null;
     // 搜尋中而且這一題在結果裡：上一題、下一題與「第幾題」都照搜尋結果；不在結果裡（例如貼來的連結）就照整個範圍
     const hits = terms.length > 0 ? matchingIds(order, searchIndex, terms) : order;
     const searching = terms.length > 0 && hits.includes(current.id);

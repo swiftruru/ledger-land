@@ -2,7 +2,7 @@
 // 設定頁改成先選「範圍種類」再選那一種裡的哪一個。這裡是純函式：範圍 ID 是哪一種、它有哪些題（依講義順序）、這個題庫有沒有這個範圍。
 // 題目順序和 sets.ts 的 resolveSet 一致（分類依 deckIds 的順序、角色依講義順序）；不在這裡抽題，抽題在頁面（run.ts 的 startRun）。
 import type { HandoutDeckEntry, HandoutManifestEntry } from '../../lib/content.ts';
-import { allQuestionIds } from './sets.ts';
+import { allQuestionIds, mainDecks } from './sets.ts';
 
 export type MockScopeKind = 'all' | 'group' | 'role' | 'deck';
 
@@ -17,7 +17,7 @@ export function mockScopeKind(scope: string): MockScopeKind {
 const sortedDecks = (index: HandoutManifestEntry): HandoutDeckEntry[] => [...index.decks].sort((a, b) => a.order - b.order);
 const deckIds = (d: HandoutDeckEntry): string[] => d.sections.flatMap((s) => s.questionIds);
 
-/** 這個範圍的題目 ID：all 是全部（講義順序）、分類是那一類各講義的題（依 deckIds 的順序）、角色是那個角色的題（講義順序）、講義是那一份的；
+/** 這個範圍的題目 ID：all 是全部（講義順序；不含 featured 的講義，2026-12-01）、分類是那一類各講義的題（依 deckIds 的順序）、角色是那個角色的題（講義順序）、講義是那一份的；
  *  題庫裡沒有這個範圍時回空陣列 */
 export function mockScopeIds(index: HandoutManifestEntry, scope: string): string[] {
   switch (mockScopeKind(scope)) {
@@ -67,7 +67,7 @@ export function mockScopeKinds(index: HandoutManifestEntry): MockScopeKind[] {
   return kinds;
 }
 
-/** 切換範圍種類時的預設範圍：all 是 all，其他是那一種的第一個；那一種沒有東西時退回 all */
+/** 切換範圍種類時的預設範圍：all 是 all，其他是那一種的第一個（講義跳過 featured 的，膠囊順序不變）；那一種沒有東西時退回 all */
 export function firstMockScopeOf(index: HandoutManifestEntry, kind: MockScopeKind): string {
   switch (kind) {
     case 'all':
@@ -77,6 +77,6 @@ export function firstMockScopeOf(index: HandoutManifestEntry, kind: MockScopeKin
     case 'role':
       return index.roles?.[0]?.id ?? 'all';
     case 'deck':
-      return sortedDecks(index)[0]?.id ?? 'all';
+      return mainDecks(index)[0]?.id ?? sortedDecks(index)[0]?.id ?? 'all';
   }
 }

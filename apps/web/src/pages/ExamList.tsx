@@ -14,7 +14,7 @@ import { deviceClock } from '../features/exam/day.ts';
 import { getExamDb, type QuestionState } from '../features/exam/db.ts';
 import { HandoutQuestionReadout } from '../features/exam/HandoutQuestionReadout.tsx';
 import { stageGroups, weakFormulas, weakSections, WRONG_STAGES } from '../features/exam/notebook.ts';
-import { allQuestionIds } from '../features/exam/sets.ts';
+import { bankQuestionIds } from '../features/exam/sets.ts';
 import { isRepeatWrong, needOf, nextStepOf, stageOf, wrongStatsOf, type WrongStage } from '../features/exam/stats.ts';
 import { useExamBank } from '../features/exam/useExamBank.ts';
 import { FormulaPills, useFormulasOfQuestions } from '../features/formulas/FormulaPills.tsx';
@@ -105,7 +105,8 @@ function List() {
   const { index, states, questions, formulas } = state;
   const n = (x: number) => formatNumber(x, locale);
   const clock = deviceClock();
-  const order = allQuestionIds(index).filter((id) => questions.has(id));
+  // 錯題看整個題庫（含 featured 的講義，2026-12-01）
+  const order = bankQuestionIds(index).filter((id) => questions.has(id));
   const stats = wrongStatsOf(order, states, clock);
   const groups = stageGroups(order, states, clock);
   const intro = (

@@ -200,6 +200,10 @@ export function nextQuestion(run: ExamRun, now: string = new Date().toISOString(
 
 export const isFinished = (run: ExamRun): boolean => run.finishedAt !== undefined || run.index >= run.questionIds.length;
 
+/** 這一輪的題都在 ids 裡（含答錯後再出現的格子，看格子是哪一題）：首頁判斷存下來的「依講義順序」一輪是不是現在「全部」的題（2026-12-01，
+ *  「全部」不再含 featured 的講義；舊的一輪含那些題的話進去會整輪重來，首頁就不該寫「繼續」） */
+export const runWithin = (run: ExamRun, ids: ReadonlySet<string>): boolean => run.questionIds.every((slot) => ids.has(questionOf(slot)));
+
 export function summarise(run: ExamRun): RunSummary {
   const first = run.questionIds.filter((slot) => !isRetrySlot(slot));
   const again = run.questionIds.filter((slot) => isRetrySlot(slot) && answerOf(run, slot).checked);
