@@ -1912,6 +1912,13 @@ test.describe('期末考苦練的介面', () => {
     await expect(deckSections.first()).toHaveAttribute('data-testid', `exam-browse-deck-${f.id}`);
     await expect(deckSections.first().getByRole('heading', { level: 2 })).toHaveText(f.title);
     await expect(deckSections.nth(1)).toHaveAttribute('data-testid', `exam-browse-deck-${decks[1]!.id}`);
+    // 它只有一段、段名和講義名相同：段落列寫「全部題目」，不把名稱重複一次（2026-12-01）；講義 1 的段落列仍是段名
+    const fSection = f.sections[0]!;
+    expect(fSection.title).toBe(f.title);
+    await expect(page.getByTestId(`exam-browse-section-${fSection.id}`).locator('summary')).toContainText('全部題目');
+    await expect(page.getByTestId(`exam-browse-section-${fSection.id}`).locator('summary')).not.toContainText(f.title);
+    const d1Section = decks[1]!.sections[0]!;
+    await expect(page.getByTestId(`exam-browse-section-${d1Section.id}`).locator('summary')).toContainText(d1Section.title);
     const filterRadios = page.getByRole('radiogroup', { name: '要看哪一份講義' }).getByRole('radio');
     await expect(filterRadios).toHaveCount(decks.length + 1);
     await expect(filterRadios.nth(0)).toBeChecked();

@@ -765,6 +765,12 @@ msgstr "You have read them all"
 msgid "exam.start.randomAll"
 msgstr "All questions, shuffled"
 
+#. 背題瀏覽：一段的講義、段名和講義名相同時（期中考複習）段落列顯示的字，不重複講義名
+#. js-lingui-explicit-id
+#: src/features/exam/BrowseList.tsx
+msgid "exam.browse.section.all"
+msgstr "All questions"
+
 #. 練習頁的標題：全部題目
 #. js-lingui-explicit-id
 #: src/pages/ExamRun.tsx
