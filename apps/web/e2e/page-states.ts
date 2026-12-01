@@ -510,7 +510,8 @@ export const CASES: readonly PageCase[] = [
     prepare: async (page) => {
       await visible(page, 'exam-teacher-stats-final');
       const ratio = page.getByTestId('exam-teacher-ratio-final');
-      if ((await ratio.count()) > 0 && (await page.getByTestId('exam-teacher-card').count()) === 0) await ratio.locator('summary').click();
+      // 收合時卡片在 DOM 裡但看不到（count 不是 0），要看第一張卡是不是可見
+      if ((await ratio.count()) > 0 && !(await page.getByTestId('exam-teacher-card').first().isVisible())) await ratio.locator('summary').click();
       await visible(page, 'exam-teacher-card');
     },
   },
