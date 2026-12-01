@@ -501,7 +501,20 @@ export const CASES: readonly PageCase[] = [
       await expect(page.locator('.ll-feedback__title')).toBeVisible();
     },
   },
-  { group: '苦練', name: '老師審核', path: '/exam/teacher/', tablet: true, prepare: (page) => visible(page, 'exam-teacher-card') },
+  // 期末（2026-12-02 老師回覆後）只剩財務指標類的 49 題，預設收在展開列裡：先點開才有看得到的卡
+  {
+    group: '苦練',
+    name: '老師審核',
+    path: '/exam/teacher/',
+    tablet: true,
+    prepare: async (page) => {
+      await visible(page, 'exam-teacher-stats-final');
+      const ratio = page.getByTestId('exam-teacher-ratio-final');
+      // 收合時卡片在 DOM 裡但看不到（count 不是 0），要看第一張卡是不是可見
+      if ((await ratio.count()) > 0 && !(await page.getByTestId('exam-teacher-card').first().isVisible())) await ratio.locator('summary').click();
+      await visible(page, 'exam-teacher-card');
+    },
+  },
   // 2026-11-30 起一頁一個題庫：/exam/teacher/ 是最新的題庫（期末考），期中考的在自己的網址
   { group: '苦練', name: '老師審核（期中考）', path: '/exam/teacher/midterm/', tablet: true, prepare: (page) => visible(page, 'exam-teacher-card') },
   // 第二批（2026-11-05）：背題瀏覽只看第一份講義（整份 300 題掃起來太久）、錯題與不熟的清單（新使用者是空狀態）

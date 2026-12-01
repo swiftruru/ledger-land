@@ -730,10 +730,12 @@ test.describe('期中考苦練', () => {
     await expect(page.getByTestId('exam-teacher-other-banks')).toHaveCount(0);
     // 「兩份講義答案不同」這一類沒有題目時（2026-11-06 重新審過後是 0 題），統計與篩選都不列它
     const conflicts = byReason('conflicting_answer');
+    // 「已收錄，想請教」的題有才多一句（2026-12-02 期末的 7 題老師回覆後是 0）
+    const checkText = byReason('check') > 0 ? `另外 ${byReason('check')} 題已經收錄，也想請老師看看。` : '';
     await expect(section.getByTestId('exam-teacher-stats-midterm')).toHaveText(
       conflicts > 0
-        ? `目前收錄 ${idx.questionCount} 題；有 ${idx.review.excluded} 題我還沒收錄（兩份講義答案不同 ${conflicts}、解析想請教 ${byReason('explanation_issue')}），想先請教老師；另外 ${byReason('check')} 題已經收錄，也想請老師看看。`
-        : `目前收錄 ${idx.questionCount} 題；有 ${idx.review.excluded} 題我還沒收錄，想先請教老師；另外 ${byReason('check')} 題已經收錄，也想請老師看看。`,
+        ? `目前收錄 ${idx.questionCount} 題；有 ${idx.review.excluded} 題我還沒收錄（兩份講義答案不同 ${conflicts}、解析想請教 ${byReason('explanation_issue')}），想先請教老師。${checkText}`
+        : `目前收錄 ${idx.questionCount} 題；有 ${idx.review.excluded} 題我還沒收錄，想先請教老師。${checkText}`,
     );
     await expect(section.getByTestId('exam-teacher-card')).toHaveCount(review.questions.length);
     await section.getByRole('radio', { name: /^還沒收錄，想請教/ }).click();
@@ -1675,7 +1677,7 @@ test.describe('期末考苦練的介面', () => {
     expect(roles).toHaveLength(5);
     const g4 = groups.find((g) => g.id === 'g4')!;
     const r4 = roles.find((r) => r.id === 'r4')!;
-    expect(g4.questionCount).toBe(15);
+    expect(g4.questionCount).toBeLessThan(40);
     expect(r4.questionIds).toHaveLength(12);
     await page.setViewportSize({ width: 390, height: 844 });
     await clearAll(page);
@@ -1693,10 +1695,10 @@ test.describe('期末考苦練的介面', () => {
     await expect(scopeGroup(page).getByRole('radio', { name: groups[0]!.title['zh-TW'] })).toBeChecked();
     await expect(page.getByTestId('exam-mock-scope-name')).toHaveText(groups[0]!.title['zh-TW']);
     expect(await fitsParent(scopeGroup(page))).toBe(true);
-    // 選「收付帳款」（15 題）：名稱行是它的名字、題數是整類（40 題的選項超過就抽全類）
+    // 選「收付帳款」（不到 40 題）：名稱行是它的名字、題數是整類（40 題的選項超過就抽全類）
     await scopeGroup(page).getByRole('radio', { name: g4.title['zh-TW'] }).click();
     await expect(page.getByTestId('exam-mock-scope-name')).toHaveText(g4.title['zh-TW']);
-    await expect(page.getByTestId('exam-mock-plan')).toContainText('共 15 題');
+    await expect(page.getByTestId('exam-mock-plan')).toContainText(`共 ${g4.questionCount} 題`);
     // 依角色：五顆；選稅務機關（12 題）：名稱行寫「角色：稅務機關」、限時 12 乘 90 秒
     await scopeKind(page).getByRole('radio', { name: '依角色' }).click();
     await expect(scopeGroup(page).getByRole('radio')).toHaveText(roles.map((r) => r.title['zh-TW']));

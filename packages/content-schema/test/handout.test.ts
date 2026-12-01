@@ -240,8 +240,8 @@ describe('多題庫（2026-11-29）', () => {
     expect(badIds[0]!.file).toBe('content/handout/final/ids.json');
   });
 
-  it('六種原因的規則表齊全', () => {
-    expect(HANDOUT_EXCLUSION_REASONS).toEqual(['conflicting_answer', 'explanation_issue', 'check', 'disputed', 'ratio', 'other_type']);
+  it('七種原因的規則表齊全', () => {
+    expect(HANDOUT_EXCLUSION_REASONS).toEqual(['conflicting_answer', 'explanation_issue', 'check', 'disputed', 'ratio', 'other_type', 'teacher_declined']);
     expect(Object.keys(HANDOUT_EXCLUSION_RULES).sort()).toEqual([...HANDOUT_EXCLUSION_REASONS].sort());
     expect(HANDOUT_EXCLUSION_RULES).toEqual({
       conflicting_answer: { included: false, review: true, noteRequired: true },
@@ -250,6 +250,7 @@ describe('多題庫（2026-11-29）', () => {
       disputed: { included: false, review: true, noteRequired: true },
       ratio: { included: false, review: true, noteRequired: false },
       other_type: { included: false, review: true, noteRequired: false },
+      teacher_declined: { included: false, review: false, noteRequired: true },
     });
   });
 

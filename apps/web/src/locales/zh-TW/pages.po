@@ -1052,6 +1052,12 @@ msgstr "取得苦練徽章"
 msgid "backup.preview.cancel"
 msgstr "取消"
 
+#. 給老師的頁面的統計的最後一句：已收錄但想請老師看看的題數（已格式化）；接在前一句的句號後面
+#. js-lingui-explicit-id
+#: src/pages/ExamTeacher.tsx
+msgid "exam.teacher.statsCheck"
+msgstr "另外 {check} 題已經收錄，也想請老師看看。"
+
 #. 備份預覽：備份裡帶著考試苦練的紀錄；previewExam 是已格式化的題數，和量詞之間是不換行空白
 #. js-lingui-explicit-id
 #: src/pages/Backup.tsx
@@ -2696,19 +2702,19 @@ msgstr "畫面那一層的 tokens 面板裡有三種口味，三種都試過才�
 #. js-lingui-explicit-id
 #: src/pages/ExamTeacher.tsx
 msgid "exam.teacher.statsSkipped2"
-msgstr "目前收錄 {total} 題；有 {excluded} 題我還沒收錄，其中{skippedKinds}是依老師交代先不收{restText}；另外 {check} 題已經收錄，也想請老師看看。"
+msgstr "目前收錄 {total} 題；有 {excluded} 題我還沒收錄，其中{skippedKinds}是依老師交代先不收{restText}。"
 
 #. 給老師的頁面的統計：沒有「兩份講義答案不同」的題時用這一句；數字都已格式化
 #. js-lingui-explicit-id
 #: src/pages/ExamTeacher.tsx
 msgid "exam.teacher.statsNoConflict"
-msgstr "目前收錄 {total} 題；有 {excluded} 題我還沒收錄，想先請教老師；另外 {check} 題已經收錄，也想請老師看看。"
+msgstr "目前收錄 {total} 題；有 {excluded} 題我還沒收錄，想先請教老師。"
 
 #. 給老師的頁面的統計；數字都已格式化
 #. js-lingui-explicit-id
 #: src/pages/ExamTeacher.tsx
 msgid "exam.teacher.stats"
-msgstr "目前收錄 {total} 題；有 {excluded} 題我還沒收錄（兩份講義答案不同 {conflict}、解析想請教 {explanation}），想先請教老師；另外 {check} 題已經收錄，也想請老師看看。"
+msgstr "目前收錄 {total} 題；有 {excluded} 題我還沒收錄（兩份講義答案不同 {conflict}、解析想請教 {explanation}），想先請教老師。"
 
 #. 診斷資訊：錯誤紀錄是空的時候，停用的「清除」旁邊的說明
 #. js-lingui-explicit-id

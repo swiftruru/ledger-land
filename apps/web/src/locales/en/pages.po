@@ -1052,6 +1052,12 @@ msgstr "Drill badge earned"
 msgid "backup.preview.cancel"
 msgstr "Cancel"
 
+#. 給老師的頁面的統計的最後一句：已收錄但想請老師看看的題數（已格式化）；接在前一句的句號後面
+#. js-lingui-explicit-id
+#: src/pages/ExamTeacher.tsx
+msgid "exam.teacher.statsCheck"
+msgstr " Another {check} are in, and I would be grateful if you could look at them too."
+
 #. 備份預覽：備份裡帶著考試苦練的紀錄；previewExam 是已格式化的題數，和量詞之間是不換行空白
 #. js-lingui-explicit-id
 #: src/pages/Backup.tsx
@@ -2696,19 +2702,19 @@ msgstr "The tokens panel in the Screen layer has three flavours; try all three."
 #. js-lingui-explicit-id
 #: src/pages/ExamTeacher.tsx
 msgid "exam.teacher.statsSkipped2"
-msgstr "Currently {total} questions are in; {excluded} are not in yet. Of those, {skippedKinds} are left out as the teacher asked{restText}; another {check} are in, and I would like the teacher to take a look at them too."
+msgstr "Currently {total} questions are in; {excluded} are not in yet. Of those, {skippedKinds} are left out as the teacher asked{restText}."
 
 #. 給老師的頁面的統計：沒有「兩份講義答案不同」的題時用這一句；數字都已格式化
 #. js-lingui-explicit-id
 #: src/pages/ExamTeacher.tsx
 msgid "exam.teacher.statsNoConflict"
-msgstr "{total} questions are in the drill. {excluded} are not in yet, because I would like to ask about them first. Another {check} are in, and I would be grateful if you could look at them too."
+msgstr "{total} questions are in the drill. {excluded} are not in yet, because I would like to ask about them first."
 
 #. 給老師的頁面的統計；數字都已格式化
 #. js-lingui-explicit-id
 #: src/pages/ExamTeacher.tsx
 msgid "exam.teacher.stats"
-msgstr "{total} questions are in the drill. {excluded} are not in yet ({conflict} with different answers in two handouts, {explanation} where I have a question about the explanation), because I would like to ask about them first. Another {check} are in, and I would be grateful if you could look at them too."
+msgstr "{total} questions are in the drill. {excluded} are not in yet ({conflict} with different answers in two handouts, {explanation} where I have a question about the explanation), because I would like to ask about them first."
 
 #. 診斷資訊：錯誤紀錄是空的時候，停用的「清除」旁邊的說明
 #. js-lingui-explicit-id

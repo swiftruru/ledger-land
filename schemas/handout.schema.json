@@ -108,7 +108,8 @@
                   "check",
                   "disputed",
                   "ratio",
-                  "other_type"
+                  "other_type",
+                  "teacher_declined"
                 ]
               },
               "note": {
