@@ -68,8 +68,10 @@ describe('handout-files（真實資料）', () => {
     // 18 份講義依序對到實驗室故事的 18 步（2026-11-30）；考卷沒有
     const storyFile = readJson(join(ROOT, 'content/stories/story_ywv2dy.json')) as { id: string; steps: { id: string; order: number }[] };
     const stepByOrder = new Map(storyFile.steps.map((x) => [x.order, x.id]));
-    const finalDecks = final!.decks.decks as { id: string; order: number; source?: string; story?: { id: string; step: string } }[];
-    const expectedStories = finalDecks.map((d) => (d.source === 'csv' ? undefined : { id: storyFile.id, step: stepByOrder.get(d.order) }));
+    // 講義的 code 1 到 18 對故事的第 1 到 18 步（講義的 order 從 2026-12-01 起是 2 到 19，期中考複習排第一）
+    const finalDecks = final!.decks.decks as { id: string; code: string; order: number; source?: string; story?: { id: string; step: string } }[];
+    expect(finalDecks.find((d) => d.id === 'd19')!.order).toBe(1);
+    const expectedStories = finalDecks.map((d) => (d.source === 'csv' ? undefined : { id: storyFile.id, step: stepByOrder.get(Number(d.code)) }));
     expect(finalDecks.map((d) => d.story)).toEqual(expectedStories);
     // 期中考複習（兩份考卷合成一份，2026-12-01）：source csv、一段、80 題、都有 key、都收錄
     for (const id of ['d19']) {
