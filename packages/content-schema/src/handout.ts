@@ -111,6 +111,8 @@ export const HandoutDeck = z
     keep: z.array(slide).optional(),
     /** 這份講義的題不分角色（2026-11-30，期末題庫裡的期中考考卷）：題庫有 roles 時不要求它的題判得出角色，manifest 的 roles 與題目的 role 也不含它 */
     skipRoles: z.literal(true).optional(),
+    /** 不歸任何分類、在苦練首頁上方自己一張卡（2026-12-01，期末題庫的「期中考複習」）；有 groups 時不要求它屬於一類 */
+    featured: z.literal(true).optional(),
     /** 這份講義對應的實驗室故事步（2026-11-30：期末 18 份講義就是故事的 18 筆交易）；content:check 確認故事與步都存在。練習頁與故事步驟頁互相連 */
     story: z
       .object({ id: z.string().regex(/^story_[0-9a-z]+$/, '故事 ID 寫成 story_xxxxxx'), step: z.string().regex(/^st_[0-9a-z]+$/, '步的 ID 寫成 st_xxxxxx') })
@@ -285,7 +287,8 @@ export function validateHandout(decksData: unknown, idsData: unknown, bankData: 
         grouped.set(deckId, g.id);
       });
     });
-    for (const d of decks.decks) if (!grouped.has(d.id)) push(FILES.decks, 'groups', `有分類時每份講義都要屬於一類：${d.id} 沒有分類`);
+    for (const d of decks.decks)
+      if (!grouped.has(d.id) && !d.featured) push(FILES.decks, 'groups', `有分類時每份講義都要屬於一類（featured 的除外）：${d.id} 沒有分類`);
   }
   if (decks.roles) {
     const roleIds = new Set<string>();

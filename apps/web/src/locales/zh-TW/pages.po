@@ -140,12 +140,6 @@ msgstr "{badges} 個徽章"
 msgid "formulas.row.questions"
 msgstr "{count} 題"
 
-#. 分類卡的小標：這一類全是老師的考卷時，有幾份考卷、共幾題；數字已格式化
-#. js-lingui-explicit-id
-#: src/pages/Exam.tsx
-msgid "exam.group.counts.papers"
-msgstr "{deckCount} 份考卷，{questionCount} 題"
-
 #. 分類卡的小標：這一類有幾份講義、共幾題；數字已格式化
 #. js-lingui-explicit-id
 #: src/pages/Exam.tsx
@@ -527,13 +521,13 @@ msgstr "例如 ROE、週轉、淨利"
 msgid "exam.browse.find.placeholder"
 msgstr "例如：毛利率、存貨"
 
-#. 模擬考範圍種類：挑一類交易（期末題庫的七類）
+#. 模擬考範圍種類：挑一類交易（期末題庫的六類）
 #. js-lingui-explicit-id
 #: src/pages/ExamMock.tsx
 msgid "exam.mock.scopeKind.group"
 msgstr "依分類"
 
-#. 苦練首頁：分類卡上面的標題（期末考的講義依交易性質分成六類，加上期中考複習一類）
+#. 苦練首頁：分類卡上面的標題（期末考的講義依交易性質分成六類）
 #. js-lingui-explicit-id
 #: src/pages/Exam.tsx
 msgid "exam.groups.title"
@@ -663,6 +657,12 @@ msgstr "先練幾題，答錯的題會集中到這裡，一直安排練習到熟
 #: src/pages/Backup.tsx
 msgid "backup.toApp.step1"
 msgstr "先複製備份碼。"
+
+#. 自己一張卡的講義的次要按鈕：到背題瀏覽並選好這一份（不稱「講義」，它是考卷合成的）
+#. js-lingui-explicit-id
+#: src/pages/Exam.tsx
+msgid "exam.featured.read"
+msgstr "先讀題"
 
 #. 苦練首頁第 1 步的標題（背題瀏覽）
 #. js-lingui-explicit-id
@@ -1117,12 +1117,6 @@ msgstr "可以。Service Worker 已經把這一頁存好了，離線也讀得到
 #: src/features/credits/StackExplorer.tsx
 msgid "stack.node.pwa.role"
 msgstr "可以加到主畫面、離線也能開。有新版本時會問你，不會偷偷換掉。"
-
-#. 分類卡裡列出各份考卷的展開列（整類都是老師的考卷時）
-#. js-lingui-explicit-id
-#: src/pages/Exam.tsx
-msgid "exam.decks.papers"
-msgstr "各份考卷"
 
 #. 苦練首頁：講義卡上面的標題；分類卡裡列出各份講義的展開列也用這個
 #. js-lingui-explicit-id
@@ -2201,6 +2195,12 @@ msgstr "有星星的關卡"
 msgid "debug.analytics.note"
 msgstr "服務：Cloudflare Web Analytics。不用 cookie、不含作答資料；只在正式網址啟用，離線或被擋下時略過。"
 
+#. 苦練首頁上方自己一張卡的講義（期中考複習）的說明；count 是題數（已格式化）
+#. js-lingui-explicit-id
+#: src/pages/Exam.tsx
+msgid "exam.featured.note"
+msgstr "期中考考過的 {count} 題，先練一輪熱身。"
+
 #. 題庫選擇頁開頭的一句說明
 #. js-lingui-explicit-id
 #: src/pages/ExamBanks.tsx
@@ -3127,6 +3127,12 @@ msgstr "練習相關題目（{questionTotalText} 題）"
 #: src/pages/ExamHistory.tsx
 msgid "exam.history.title"
 msgstr "練習紀錄"
+
+#. 自己一張卡的講義的主要按鈕：練這一份；count 是題數（已格式化）
+#. js-lingui-explicit-id
+#: src/pages/Exam.tsx
+msgid "exam.featured.practise"
+msgstr "練這 {count} 題"
 
 #. 分類卡的按鈕：把這一類的講義一起練
 #. js-lingui-explicit-id

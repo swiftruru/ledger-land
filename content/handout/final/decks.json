@@ -1,5 +1,5 @@
 {
-  "$comment": "期末考講義題庫的設定（08 的講義題庫一節，2026-11-29）：老師交代只收解讀類型的題，有爭議（disputed）與財務指標（ratio）的題不收但列在問老師頁；defaultReason 是 ratio，各講義 keep 列出要收的題目投影片（第 23 到 33 張的利害關係人題；第 3 到 6 份第 32 張雖掛在財務主管那組，題目仍在評論同事對指標數值的說法，和第 19 張同題材，所以不在 keep），個別原因不同的題寫在 exclusions。題目由 pnpm handout:extract --bank final --src references/handouts/final 抽成同一層的 questions.json，不要手改 questions.json 與 ids.json。每份講義 34 張投影片，練習題在第 19 到 33 張：前兩題是財務分析指標、後八題是四位利害關係人的正反面看法。 groups 是講義的分類（2026-11-29，使用者決定依交易性質分六類、首頁一類一張卡）：18 份講義是同一家公司依序發生的交易，籌資與還款、設立與購置資產、進貨與銷貨、收付帳款、費用支出、期末盤點與折舊與稅；每份講義恰好屬於一類，類內依講義順序。 roles 是利害關係人的角色（2026-11-29，使用者要「依角色練」）：每一題依 keywords 判定（先看 topic、再看情境開頭），不寫進 questions.json；改關鍵字後 content:check 會列出判不出角色的題。 2026-11-30 起另收 11 月 12 日期中考 A、B 兩份考卷（老師同意公開；iClass 第 4 版 CSV，放本機 references/exams/2026-11-12-midterm/，用 pnpm handout:import --bank final --src 那個資料夾匯入；考卷的題不分角色 skipRoles，自成一類「期中考複習」）。 18 份講義就是實驗室故事「綠芽商行的第一年」的 18 筆交易（順序相同），每份講義的 story 指到對應的故事步（2026-11-30），練習頁與故事步驟頁互相連。",
+  "$comment": "期末考講義題庫的設定（08 的講義題庫一節，2026-11-29）：老師交代只收解讀類型的題，有爭議（disputed）與財務指標（ratio）的題不收但列在問老師頁；defaultReason 是 ratio，各講義 keep 列出要收的題目投影片（第 23 到 33 張的利害關係人題；第 3 到 6 份第 32 張雖掛在財務主管那組，題目仍在評論同事對指標數值的說法，和第 19 張同題材，所以不在 keep），個別原因不同的題寫在 exclusions。題目由 pnpm handout:extract --bank final --src references/handouts/final 抽成同一層的 questions.json，不要手改 questions.json 與 ids.json。每份講義 34 張投影片，練習題在第 19 到 33 張：前兩題是財務分析指標、後八題是四位利害關係人的正反面看法。 groups 是講義的分類（2026-11-29，使用者決定依交易性質分六類、首頁一類一張卡）：18 份講義是同一家公司依序發生的交易，籌資與還款、設立與購置資產、進貨與銷貨、收付帳款、費用支出、期末盤點與折舊與稅；每份講義恰好屬於一類，類內依講義順序。 roles 是利害關係人的角色（2026-11-29，使用者要「依角色練」）：每一題依 keywords 判定（先看 topic、再看情境開頭），不寫進 questions.json；改關鍵字後 content:check 會列出判不出角色的題。 2026-11-30 起另收 11 月 12 日期中考 A、B 兩份考卷（老師同意公開；iClass 第 4 版 CSV 放本機 references/exams/2026-11-12-midterm/；2026-12-01 起依老師的意思兩卷合成一份講義「期中考複習」（期中考複習.csv 是 A 加 B 的 80 列，B 的題目 ID 由 ids.json 搬過來沿用），不分 A、B，不歸任何分類（featured，首頁上方自己一張卡），不分角色 skipRoles；用 pnpm handout:import --bank final --src 那個資料夾匯入）。 18 份講義就是實驗室故事「綠芽商行的第一年」的 18 筆交易（順序相同），每份講義的 story 指到對應的故事步（2026-11-30），練習頁與故事步驟頁互相連。",
   "title": "期末考講義題庫",
   "decks": [
     {
@@ -550,32 +550,18 @@
     {
       "id": "d19",
       "order": 19,
-      "code": "A",
-      "title": "期中考 A 卷",
-      "file": "11月12日期中考A.csv",
+      "code": "期中考",
+      "title": "期中考複習",
+      "file": "期中考複習.csv",
       "source": "csv",
       "skipRoles": true,
       "sections": [
         {
           "id": "d19s1",
-          "title": "期中考 A 卷"
+          "title": "期中考複習"
         }
-      ]
-    },
-    {
-      "id": "d20",
-      "order": 20,
-      "code": "B",
-      "title": "期中考 B 卷",
-      "file": "11月12日期中考B.csv",
-      "source": "csv",
-      "skipRoles": true,
-      "sections": [
-        {
-          "id": "d20s1",
-          "title": "期中考 B 卷"
-        }
-      ]
+      ],
+      "featured": true
     }
   ],
   "groups": [
@@ -649,17 +635,6 @@
         "d16",
         "d17",
         "d18"
-      ]
-    },
-    {
-      "id": "g7",
-      "title": {
-        "zh-TW": "期中考複習",
-        "en": "Midterm review"
-      },
-      "decks": [
-        "d19",
-        "d20"
       ]
     }
   ],

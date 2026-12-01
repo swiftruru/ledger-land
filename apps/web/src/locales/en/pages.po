@@ -140,12 +140,6 @@ msgstr "Badges: {badges}"
 msgid "formulas.row.questions"
 msgstr "{count} questions"
 
-#. 分類卡的小標：這一類全是老師的考卷時，有幾份考卷、共幾題；數字已格式化
-#. js-lingui-explicit-id
-#: src/pages/Exam.tsx
-msgid "exam.group.counts.papers"
-msgstr "{deckCount} papers, {questionCount} questions"
-
 #. 分類卡的小標：這一類有幾份講義、共幾題；數字已格式化
 #. js-lingui-explicit-id
 #: src/pages/Exam.tsx
@@ -527,13 +521,13 @@ msgstr "e.g. ROE, turnover, profit"
 msgid "exam.browse.find.placeholder"
 msgstr "For example: 毛利率, 存貨"
 
-#. 模擬考範圍種類：挑一類交易（期末題庫的七類）
+#. 模擬考範圍種類：挑一類交易（期末題庫的六類）
 #. js-lingui-explicit-id
 #: src/pages/ExamMock.tsx
 msgid "exam.mock.scopeKind.group"
 msgstr "By category"
 
-#. 苦練首頁：分類卡上面的標題（期末考的講義依交易性質分成六類，加上期中考複習一類）
+#. 苦練首頁：分類卡上面的標題（期末考的講義依交易性質分成六類）
 #. js-lingui-explicit-id
 #: src/pages/Exam.tsx
 msgid "exam.groups.title"
@@ -663,6 +657,12 @@ msgstr "Practise a few questions first. The ones you get wrong collect here and 
 #: src/pages/Backup.tsx
 msgid "backup.toApp.step1"
 msgstr "First copy the backup code."
+
+#. 自己一張卡的講義的次要按鈕：到背題瀏覽並選好這一份（不稱「講義」，它是考卷合成的）
+#. js-lingui-explicit-id
+#: src/pages/Exam.tsx
+msgid "exam.featured.read"
+msgstr "Read first"
 
 #. 苦練首頁第 1 步的標題（背題瀏覽）
 #. js-lingui-explicit-id
@@ -1117,12 +1117,6 @@ msgstr "Yes. The service worker has already stored this page, so it reads offlin
 #: src/features/credits/StackExplorer.tsx
 msgid "stack.node.pwa.role"
 msgstr "Can be added to the home screen and opens offline. When a new version is ready it asks you, rather than swapping it in silently."
-
-#. 分類卡裡列出各份考卷的展開列（整類都是老師的考卷時）
-#. js-lingui-explicit-id
-#: src/pages/Exam.tsx
-msgid "exam.decks.papers"
-msgstr "Papers"
 
 #. 苦練首頁：講義卡上面的標題；分類卡裡列出各份講義的展開列也用這個
 #. js-lingui-explicit-id
@@ -2201,6 +2195,12 @@ msgstr "Levels with stars"
 msgid "debug.analytics.note"
 msgstr "Service: Cloudflare Web Analytics. No cookies, no answer data; enabled only on the production site and skipped when offline or blocked."
 
+#. 苦練首頁上方自己一張卡的講義（期中考複習）的說明；count 是題數（已格式化）
+#. js-lingui-explicit-id
+#: src/pages/Exam.tsx
+msgid "exam.featured.note"
+msgstr "The {count} questions from the midterm exam, a warm-up round."
+
 #. 題庫選擇頁開頭的一句說明
 #. js-lingui-explicit-id
 #: src/pages/ExamBanks.tsx
@@ -3127,6 +3127,12 @@ msgstr "Practise the related questions ({questionTotalText})"
 #: src/pages/ExamHistory.tsx
 msgid "exam.history.title"
 msgstr "Practice log"
+
+#. 自己一張卡的講義的主要按鈕：練這一份；count 是題數（已格式化）
+#. js-lingui-explicit-id
+#: src/pages/Exam.tsx
+msgid "exam.featured.practise"
+msgstr "Practise these {count} questions"
 
 #. 分類卡的按鈕：把這一類的講義一起練
 #. js-lingui-explicit-id

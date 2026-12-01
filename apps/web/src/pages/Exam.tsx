@@ -2,6 +2,7 @@
 // 只收陳老師講義的練習題，題目與答案照講義。只讀 manifest.handouts 裡這個題庫的小索引與這台裝置的紀錄（features/exam/db.ts，用題庫的題目 ID 過濾），
 // 不載題庫本身，但畫好後會請 Service Worker 把這個題庫的講義檔抓進快取（features/exam/prefetch.ts）。整體進度（練過、熟練、答對率）、入口（依講義順序、隨機抽 N 題、只練錯過的、只練不熟的）、
 // 選項順序的開關、講義的入口（有分類的題庫一類一張卡、各份講義收在卡裡，2026-11-29；沒有分類的題庫一段的講義一列、多段的講義一張卡列各段）。熟練 = 連續答對兩次（features/exam/stats.ts）。
+// featured 的講義（2026-12-01，期末題庫的「期中考複習」）不歸分類，在三個步驟卡上面自己一張卡（老師要它顯眼），下面的分類與講義清單不再列它。
 // :bank 是舊題組 ID（/exam/d1/、/exam/all/、/exam/formula:fm_…/，2026-11-29 之前的網址）時轉到 /exam/midterm/<題組>/；不是題庫就是「沒有這個題庫」。
 // 版面（2026-11-06）：三張步驟卡，先讀題（背題瀏覽，主要按鈕直接進閱讀頁）、再自己練（作答）、最後模擬考；
 // 其中一張掛「建議」的標籤、主要按鈕用實心的（features/exam/steps.ts）。很多人還沒看過題目，所以讀題排第一。
@@ -43,7 +44,7 @@ import { ExamBadgeToast } from '../features/badges/ExamBadgeToast.tsx';
 import { useExamBadgeText } from '../features/badges/exam-text.ts';
 import { bankPath, bankStates, MIDTERM_BANK, runKey } from '../features/exam/bank.ts';
 import { useBankText } from '../features/exam/bank-text.ts';
-import { deckCodeLabel, isPaperDeck } from '../features/exam/deck-label.ts';
+import { deckCodeLabel } from '../features/exam/deck-label.ts';
 import { getExamDb, type QuestionState } from '../features/exam/db.ts';
 import { scheduleHandoutPrefetch } from '../features/exam/prefetch.ts';
 import { COUNT_OPTIONS, DEFAULT_RANDOM_COUNT, type CountOption } from '../features/exam/options.ts';
@@ -208,9 +209,11 @@ function BankHome() {
   const n = (x: number) => formatNumber(x, locale);
   const bankIndex = state.index;
   const decks = [...bankIndex.decks].sort((a, b) => a.order - b.order);
-  // 一段的講義一列、多段的講義一張卡（見下面「各份講義」）
-  const rowDecks = decks.filter((d) => d.sections.length === 1);
-  const cardDecks = decks.filter((d) => d.sections.length > 1);
+  // 自己一張卡的講義（2026-12-01）：排在三個步驟卡上面；分類與下面的講義清單都不列它
+  const featuredDecks = decks.filter((d) => d.featured === true);
+  // 一段的講義一列、多段的講義一張卡（見下面「各份講義」）；featured 的已經在上面，不再列一次
+  const rowDecks = decks.filter((d) => d.featured !== true && d.sections.length === 1);
+  const cardDecks = decks.filter((d) => d.featured !== true && d.sections.length > 1);
   // 講義的分類（期末考依交易性質分六類；期中考沒有）：有分類時首頁是一類一張卡，講義列收在卡裡
   const groups = bankIndex.groups ?? [];
   const roles = bankIndex.roles ?? [];
@@ -342,6 +345,46 @@ function BankHome() {
           建議的順序：先讀題，再自己練，最後模擬考。
         </Trans>
       </p>
+
+      {/* 自己一張卡的講義（2026-12-01）：期末題庫的「期中考複習」（兩份期中考考卷合成一份 80 題），老師要它顯眼，放在三個步驟卡上面；
+          沿用步驟卡的 class，沒有自己的 CSS。只寫這是期中考考過的題與先練一輪熱身，不寫期末會考哪些 */}
+      {featuredDecks.map((d) => {
+        const ids = d.sections.flatMap((s) => s.questionIds);
+        const ds = statsOf(ids, states);
+        const count = n(ids.length);
+        return (
+          <Card as="section" key={d.id} className="ll-exam-hero" aria-labelledby={`ll-exam-featured-${d.id}`} data-testid={`exam-featured-${d.id}`}>
+            <h2 id={`ll-exam-featured-${d.id}`} className="ll-exam-hero__title" lang="zh-TW">
+              {d.title}
+            </h2>
+            <p className="ll-exam-hero__note">
+              {t({
+                id: 'exam.featured.note',
+                message: `期中考考過的 ${count} 題，先練一輪熱身。`,
+                comment: '苦練首頁上方自己一張卡的講義（期中考複習）的說明；count 是題數（已格式化）',
+              })}
+            </p>
+            <div className="ll-exam-hero__progress">
+              <ProgressBar size="md" value={ds.practised} max={ds.total || 1} />
+              <span className="ll-exam-hero__count ll-num" data-testid={`exam-featured-count-${d.id}`}>
+                {deckCounts(ids, ds)}
+              </span>
+            </div>
+            <div className="ll-exam-hero__actions">
+              <Button variant="primary" size="md" icon={<PlayIcon />} href={href(`/${d.id}/`)} data-testid={`exam-featured-practise-${d.id}`}>
+                {t({ id: 'exam.featured.practise', message: `練這 ${count} 題`, comment: '自己一張卡的講義的主要按鈕：練這一份；count 是題數（已格式化）' })}
+              </Button>
+              <Button size="md" icon={<CardsIcon />} href={browseHref(browseParams({ scope: d.id }))} data-testid={`exam-featured-read-${d.id}`}>
+                {t({
+                  id: 'exam.featured.read',
+                  message: '先讀題',
+                  comment: '自己一張卡的講義的次要按鈕：到背題瀏覽並選好這一份（不稱「講義」，它是考卷合成的）',
+                })}
+              </Button>
+            </div>
+          </Card>
+        );
+      })}
 
       {/* 第 1 步：先讀題（背題瀏覽）。很多人還沒看過題目，這一步放最上面；主要按鈕直接進閱讀頁 */}
       <Card as="section" className="ll-exam-hero" aria-labelledby="ll-exam-step-read" data-testid="exam-step-read">
@@ -580,7 +623,7 @@ function BankHome() {
 
       <h2 className="ll-exam-decks">
         {groups.length > 0
-          ? t({ id: 'exam.groups.title', message: '依分類練', comment: '苦練首頁：分類卡上面的標題（期末考的講義依交易性質分成六類，加上期中考複習一類）' })
+          ? t({ id: 'exam.groups.title', message: '依分類練', comment: '苦練首頁：分類卡上面的標題（期末考的講義依交易性質分成六類）' })
           : t({ id: 'exam.decks.title', message: '各份講義', comment: '苦練首頁：講義卡上面的標題；分類卡裡列出各份講義的展開列也用這個' })}
       </h2>
       {/* 有分類的題庫（期末考，2026-11-29）：一類一張卡，整類可以一起練，各份講義收在展開列裡（18 張講義卡在手機上佔三千多 px）。
@@ -591,22 +634,14 @@ function BankHome() {
         const gs = statsOf(ids, states);
         const deckCount = n(groupDecks.length);
         const questionCount = n(ids.length);
-        // 整類都是考卷（期中考複習那一類，2026-11-30）：小標與展開列都稱「考卷」
-        const papers = groupDecks.length > 0 && groupDecks.every(isPaperDeck);
         return (
           <Card as="section" key={g.id} className="ll-exam-deck" aria-labelledby={`ll-exam-group-${g.id}`} data-testid={`exam-group-${g.id}`}>
             <p className="ll-exam-deck__code ll-num" data-testid={`exam-group-decks-${g.id}`}>
-              {papers
-                ? t({
-                    id: 'exam.group.counts.papers',
-                    message: `${deckCount} 份考卷，${questionCount} 題`,
-                    comment: '分類卡的小標：這一類全是老師的考卷時，有幾份考卷、共幾題；數字已格式化',
-                  })
-                : t({
-                    id: 'exam.group.counts',
-                    message: `${deckCount} 份講義，${questionCount} 題`,
-                    comment: '分類卡的小標：這一類有幾份講義、共幾題；數字已格式化',
-                  })}
+              {t({
+                id: 'exam.group.counts',
+                message: `${deckCount} 份講義，${questionCount} 題`,
+                comment: '分類卡的小標：這一類有幾份講義、共幾題；數字已格式化',
+              })}
             </p>
             <h3 id={`ll-exam-group-${g.id}`} className="ll-exam-deck__title">
               {titleIn(g.title, locale)}
@@ -622,15 +657,7 @@ function BankHome() {
                 {t({ id: 'exam.group.practise', message: '練這一類', comment: '分類卡的按鈕：把這一類的講義一起練' })}
               </Button>
             </div>
-            <Disclosure
-              summary={
-                papers
-                  ? t({ id: 'exam.decks.papers', message: '各份考卷', comment: '分類卡裡列出各份考卷的展開列（整類都是老師的考卷時）' })
-                  : t({ id: 'exam.decks.title', message: '各份講義' })
-              }
-              variant="plain"
-              className="ll-exam-deck__sections"
-            >
+            <Disclosure summary={t({ id: 'exam.decks.title', message: '各份講義' })} variant="plain" className="ll-exam-deck__sections">
               <NavList>{groupDecks.map(deckRow)}</NavList>
             </Disclosure>
           </Card>
