@@ -142,6 +142,10 @@
           "type": "boolean",
           "const": true
         },
+        "featured": {
+          "type": "boolean",
+          "const": true
+        },
         "story": {
           "type": "object",
           "properties": {

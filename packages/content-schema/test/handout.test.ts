@@ -347,6 +347,16 @@ describe('多題庫（2026-11-29）', () => {
         validateHandout({ ...twoDecks, groups: [{ id: 'g1', title: { 'zh-TW': '一', en: '一' }, decks: ['d1'] }] } as typeof decks, ids, bank, 'midterm'),
       ),
     ).toContainEqual(expect.stringContaining('d2 沒有分類'));
+    // featured 的講義可以不歸分類（2026-12-01）
+    const twoDecksFeatured = { ...twoDecks, decks: twoDecks.decks.map((d: { id: string }) => (d.id === 'd2' ? { ...d, featured: true as const } : d)) };
+    expect(
+      validateHandout(
+        { ...twoDecksFeatured, groups: [{ id: 'g1', title: { 'zh-TW': '一', en: 'One' }, decks: ['d1'] }] } as typeof decks,
+        ids,
+        bank,
+        'midterm',
+      ),
+    ).toEqual([]);
     expect(isReservedBankId('g1')).toBe(true);
     expect(isReservedBankId('gold')).toBe(false);
   });
