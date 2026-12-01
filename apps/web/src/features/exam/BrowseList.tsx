@@ -184,6 +184,14 @@ export function BrowseList({
       </>
     );
   };
+  /** 段落列的名稱：一段的講義、段名和講義名相同時（期中考複習，2026-12-01）寫「全部題目」，不把講義名重複一次 */
+  const sectionRepeatsDeck = (d: (typeof decks)[number], s: (typeof decks)[number]['sections'][number]) => d.sections.length === 1 && s.title === d.title;
+  const sectionTitleText = (d: (typeof decks)[number], s: (typeof decks)[number]['sections'][number]) =>
+    sectionRepeatsDeck(d, s)
+      ? t({ id: 'exam.browse.section.all', message: '全部題目', comment: '背題瀏覽：一段的講義、段名和講義名相同時（期中考複習）段落列顯示的字，不重複講義名' })
+      : s.title;
+  const sectionTitleNode = (d: (typeof decks)[number], s: (typeof decks)[number]['sections'][number]) =>
+    sectionRepeatsDeck(d, s) ? <>{sectionTitleText(d, s)}</> : <span lang="zh-TW">{s.title}</span>;
   const countText = (done: number, total: number) => {
     const a = n(done);
     const b = n(total);
@@ -415,7 +423,7 @@ export function BrowseList({
                     key={s.id}
                     className="ll-exam-browse__sec"
                     data-testid={`exam-browse-section-${s.id}`}
-                    summary={<span lang="zh-TW">{s.title}</span>}
+                    summary={sectionTitleNode(d, s)}
                     trailing={
                       <Badge kind={done === s.questionIds.length ? 'success' : 'neutral'}>
                         <span className="ll-num">{shortCount(done, s.questionIds.length)}</span>
@@ -425,7 +433,7 @@ export function BrowseList({
                     onToggle={(on) => toggle(s.id, on)}
                   >
                     {isOpen && (
-                      <NavList inset={false} aria-label={s.title}>
+                      <NavList inset={false} aria-label={sectionTitleText(d, s)}>
                         {ids.map((id) => {
                           const q = questions.get(id);
                           if (!q) return null;
@@ -523,7 +531,7 @@ export function BrowseList({
               {d.sections.map((s) => (
                 <div key={s.id}>
                   <h3 className="ll-exam-browse__section">
-                    <span lang="zh-TW">{s.title}</span>
+                    {sectionTitleNode(d, s)}
                     {'　'}
                     <span className="ll-num">{t({ id: 'exam.section.untouched', message: `${n(s.questionIds.length)} 題` })}</span>
                   </h3>
