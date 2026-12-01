@@ -2,8 +2,9 @@
 // 只收陳老師講義的練習題，題目與答案照講義。只讀 manifest.handouts 裡這個題庫的小索引與這台裝置的紀錄（features/exam/db.ts，用題庫的題目 ID 過濾），
 // 不載題庫本身，但畫好後會請 Service Worker 把這個題庫的講義檔抓進快取（features/exam/prefetch.ts）。整體進度（練過、熟練、答對率）、入口（依講義順序、隨機抽 N 題、只練錯過的、只練不熟的）、
 // 選項順序的開關、講義的入口（有分類的題庫一類一張卡、各份講義收在卡裡，2026-11-29；沒有分類的題庫一段的講義一列、多段的講義一張卡列各段）。熟練 = 連續答對兩次（features/exam/stats.ts）。
-// featured 的講義（2026-12-01，期末題庫的「期中考複習」）不歸分類、order 排最前面（背題瀏覽的清單、篩選膠囊、模擬考的膠囊與全部題目的順序都自然在第一個），
-// 第 1 步「先讀題」的說明多一句提到它；分類與講義清單不列它（使用者 2026-12-01：不要自己一張卡，併進先讀題的流程）。
+// featured 的講義（2026-12-01，期末題庫的「期中考複習」）自己一條線：不歸分類、不算進「全部」（sets.ts 的 mainDecks 與 allQuestionIds：
+// 兩條進度條、依講義順序練、隨機抽、從第一題開始讀、建議的步驟與徽章都只看 18 份講義），第 1 步與第 2 步各自一顆按鈕（各自記讀到哪、練到哪）；
+// 分類與講義清單不列它；order 只影響膠囊的順序。依紀錄挑題的部分（錯題複習、只練不熟的、錯題清單、練習紀錄）仍看整個題庫（bankQuestionIds）。
 // :bank 是舊題組 ID（/exam/d1/、/exam/all/、/exam/formula:fm_…/，2026-11-29 之前的網址）時轉到 /exam/midterm/<題組>/；不是題庫就是「沒有這個題庫」。
 // 版面（2026-11-06）：三張步驟卡，先讀題（背題瀏覽，主要按鈕直接進閱讀頁）、再自己練（作答）、最後模擬考；
 // 其中一張掛「建議」的標籤、主要按鈕用實心的（features/exam/steps.ts）。很多人還沒看過題目，所以讀題排第一。
@@ -52,8 +53,8 @@ import { COUNT_OPTIONS, DEFAULT_RANDOM_COUNT, type CountOption } from '../featur
 import { readExamBrowsePos, readExamRandomCount, readExamShuffle, writeExamRandomCount, writeExamShuffle } from '../features/exam/prefs.ts';
 import { getExamReadDb } from '../features/exam/read-db.ts';
 import { ALL_SCOPE, browseParams, lastIn, orderOf, resumeTarget, scopeOf } from '../features/exam/reading.ts';
-import { answerOf, isFinished, isMock, MOCK_KEY, summarise, type ExamRun } from '../features/exam/run.ts';
-import { allQuestionIds } from '../features/exam/sets.ts';
+import { answerOf, isFinished, isMock, MOCK_KEY, runWithin, summarise, type ExamRun } from '../features/exam/run.ts';
+import { allQuestionIds, bankQuestionIds, mainDecks } from '../features/exam/sets.ts';
 import { stageOf, statsOf, unsureIdsOf, wrongStatsOf, type SetStats } from '../features/exam/stats.ts';
 import { recommendedStep, type ExamStep } from '../features/exam/steps.ts';
 import { useExamBank } from '../features/exam/useExamBank.ts';
@@ -76,7 +77,10 @@ function BankHome() {
   const { bank, locale, href, site } = useExamBank();
   const [state, setState] = useState<IndexState>({ kind: 'loading' });
   const [allStates, setStates] = useState<ReadonlyMap<string, QuestionState> | null>(null);
-  const [resume, setResume] = useState<ExamRun | null | undefined>(undefined);
+  /** 存下來的「依講義順序」一輪（還沒練完、練過至少一題）；是不是現在「全部」的題要等索引到了再看（resume） */
+  const [storedAll, setStoredAll] = useState<ExamRun | null | undefined>(undefined);
+  /** featured 的講義（期中考複習）各自做到一半的一輪（講義 ID 對一輪）；索引到了才讀，讀完前是 undefined */
+  const [featuredRuns, setFeaturedRuns] = useState<ReadonlyMap<string, ExamRun> | undefined>(undefined);
   /** 背題瀏覽讀過的題（題目 ID）；第 1 步與講義卡用 */
   const [readIds, setReadIds] = useState<ReadonlySet<string> | null>(null);
   /** 模擬考的那一輪（進行中或交過卷的）；沒有是 null */
@@ -107,8 +111,8 @@ function BankHome() {
         () => alive && setReadIds(new Set()),
       );
     void db.getRun(runKey(bank, 'all:handout')).then(
-      (run) => alive && setResume(run && run.finishedAt === undefined && run.index > 0 ? run : null),
-      () => alive && setResume(null),
+      (run) => alive && setStoredAll(run && run.finishedAt === undefined && run.index > 0 ? run : null),
+      () => alive && setStoredAll(null),
     );
     void db.getRun(runKey(bank, MOCK_KEY)).then(
       (run) => alive && setMock(run && isMock(run) ? run : null),
@@ -118,26 +122,53 @@ function BankHome() {
       alive = false;
     };
   }, [bank]);
+  const index = state.kind === 'ok' ? state.index : null;
+  // featured 的講義各自的一輪：要先有索引才知道有哪幾份
+  useEffect(() => {
+    if (!index) return;
+    let alive = true;
+    const db = getExamDb();
+    const featured = index.decks.filter((d) => d.featured === true);
+    void Promise.all(
+      featured.map((d) =>
+        db.getRun(runKey(bank, `${d.id}:handout`)).then(
+          (run) => [d.id, run && run.finishedAt === undefined && run.index > 0 ? run : null] as const,
+          () => [d.id, null] as const,
+        ),
+      ),
+    ).then((list) => alive && setFeaturedRuns(new Map(list.flatMap(([id, run]) => (run ? [[id, run] as const] : [])))));
+    return () => {
+      alive = false;
+    };
+  }, [index, bank]);
   usePageReady(
     state.kind !== 'loading' &&
       allStates !== null &&
-      resume !== undefined &&
+      storedAll !== undefined &&
       readIds !== null &&
       mock !== undefined &&
-      (state.kind !== 'ok' || badges !== null),
+      (state.kind !== 'ok' || (badges !== null && featuredRuns !== undefined)),
   );
 
-  const index = state.kind === 'ok' ? state.index : null;
   const text = useBankText(bank, index);
   // 離線保險：頁面畫好後請 Service Worker 把這個題庫的講義檔抓進快取，沒練過的講義離線也開得了
   useEffect(() => (index ? scheduleHandoutPrefetch(index) : undefined), [index]);
+  // 「全部」的題（不含 featured 的講義）：兩條進度條、建議的步驟、徽章的 practice 都看這個
   const all = useMemo(() => (index ? allQuestionIds(index) : []), [index]);
+  // 整個題庫的題（含 featured 的講義）：錯題複習與「只練不熟的」看這個，期中考題答錯一樣會被安排複習
+  const whole = useMemo(() => (index ? bankQuestionIds(index) : []), [index]);
   // 紀錄是全裝置一份：只看這個題庫的題
   const states = useMemo(() => (allStates && index ? bankStates(allStates, index) : allStates), [allStates, index]);
   const stats = useMemo(() => statsOf(all, states ?? new Map()), [all, states]);
   // 錯題複習（2026-11-13）：答錯過的題各在哪個階段、今天要練幾題
-  const wrongStats = useMemo(() => wrongStatsOf(all, states ?? new Map()), [all, states]);
-  const unsureCount = useMemo(() => (states ? [...unsureIdsOf(states)].filter((id) => all.includes(id)).length : 0), [states, all]);
+  const wrongStats = useMemo(() => wrongStatsOf(whole, states ?? new Map()), [whole, states]);
+  const unsureCount = useMemo(() => {
+    if (!states) return 0;
+    const ids = new Set(whole);
+    return [...unsureIdsOf(states)].filter((id) => ids.has(id)).length;
+  }, [states, whole]);
+  // 存下來的「依講義順序」一輪只有題都在現在的「全部」裡才算（2026-12-01 之前的一輪含期中考複習的題，進去會整輪重來，首頁不寫「繼續」）
+  const resume = useMemo(() => (storedAll && runWithin(storedAll, new Set(all)) ? storedAll : null), [storedAll, all]);
 
   // 苦練徽章：資料都到齊後判定一次全部，達成而還沒有的寫進進度（補發），再拿來顯示
   const loaded = index !== null && states !== null && readIds !== null && mock !== undefined;
@@ -146,7 +177,7 @@ function BankHome() {
     let alive = true;
     const done = mock && isFinished(mock) ? summarise(mock) : null;
     void awardExamBadges(bank, {
-      read: { decks: index.decks.map((d) => d.sections.flatMap((sec) => sec.questionIds)), readIds },
+      read: { decks: mainDecks(index).map((d) => d.sections.flatMap((sec) => sec.questionIds)), readIds },
       practice: { total: stats.total, practised: stats.practised, wrong: stats.wrong },
       ...(done ? { mock: { total: done.total, correct: done.correct } } : {}),
     }).then((award) => {
@@ -178,7 +209,15 @@ function BankHome() {
       })}
     />
   );
-  if (state.kind === 'loading' || states === null || readIds === null || mock === undefined || (state.kind === 'ok' && badges === null)) return topBar;
+  if (
+    state.kind === 'loading' ||
+    states === null ||
+    readIds === null ||
+    mock === undefined ||
+    storedAll === undefined ||
+    (state.kind === 'ok' && (badges === null || featuredRuns === undefined))
+  )
+    return topBar;
   if (state.kind !== 'ok') {
     return (
       <>
@@ -210,8 +249,10 @@ function BankHome() {
   const n = (x: number) => formatNumber(x, locale);
   const bankIndex = state.index;
   const decks = [...bankIndex.decks].sort((a, b) => a.order - b.order);
-  // featured 的講義（2026-12-01，期中考複習）：order 排最前面，第 1 步的說明提到它；分類與下面的講義清單都不列它
+  // featured 的講義（2026-12-01，期中考複習）：第 1 步與第 2 步各自一顆按鈕；分類與下面的講義清單都不列它
   const featuredDecks = decks.filter((d) => d.featured === true);
+  const isFeaturedScope = (scope: string) => featuredDecks.some((d) => d.id === scope);
+  const countOf = (d: (typeof decks)[number]) => d.sections.reduce((sum, s) => sum + s.questionIds.length, 0);
   // 一段的講義一列、多段的講義一張卡（見下面「各份講義」）；featured 的不列
   const rowDecks = decks.filter((d) => d.featured !== true && d.sections.length === 1);
   const cardDecks = decks.filter((d) => d.featured !== true && d.sections.length > 1);
@@ -267,7 +308,9 @@ function BankHome() {
   const readCount = all.filter((id) => readIds.has(id)).length;
   const readText = n(readCount);
   const pos = readExamBrowsePos(bank);
-  const lastScope = scopeOf(bankIndex, pos.scope);
+  // 上次在 featured 的講義裡讀：主按鈕當作全部（它有自己的按鈕；resumeTarget 接受 pos.last 不在順序裡）
+  const lastScopeRaw = scopeOf(bankIndex, pos.scope);
+  const lastScope = isFeaturedScope(lastScopeRaw) ? ALL_SCOPE : lastScopeRaw;
   const inLast = resumeTarget(orderOf(bankIndex, lastScope), lastIn(pos, lastScope), readIds);
   // 上次的範圍都讀完了但別份還沒：改看全部
   const readScope = inLast && inLast.kind === 'done' && lastScope !== ALL_SCOPE ? ALL_SCOPE : lastScope;
@@ -360,22 +403,6 @@ function BankHome() {
             message: '還沒看過題目的話從這裡開始：題目、正解與解析一起看，一次一題，不用先作答。可以用關鍵字找題，也可以遮住答案或列印。',
             comment: '苦練首頁第 1 步的說明',
           })}
-          {/* featured 的講義（期中考複習）排在清單最前面：只說它在清單最前面、可以熱身，不說期末會考什麼 */}
-          {featuredDecks.map((d) => {
-            const title = d.title;
-            const count = n(d.sections.reduce((sum, s) => sum + s.questionIds.length, 0));
-            return (
-              <span key={d.id} data-testid="exam-step-read-featured">
-                {' '}
-                <Trans
-                  id="exam.step.read.featured"
-                  comment="苦練首頁第 1 步的說明後面多的一句：featured 的講義（期中考複習）排在題目清單最前面；title 是它的名稱（中文，標 lang）、count 是題數（已格式化）"
-                >
-                  <span lang="zh-TW">{title}</span>的 {count} 題排在清單最前面，可以先從那裡熱身。
-                </Trans>
-              </span>
-            );
-          })}
         </p>
         <div className="ll-exam-hero__progress">
           <ProgressBar size="md" value={readCount} max={total || 1} />
@@ -397,6 +424,31 @@ function BankHome() {
                     comment: '苦練首頁第 1 步的按鈕：回到上次的進度；readName 是「講義 N」或考卷的名稱（期中考複習）',
                   })}
           </Button>
+          {/* featured 的講義（期中考複習）自己一顆：沒讀過連到它的第一題、讀到一半連到接著讀的那一題、都讀完連到它的清單；進度只在背題瀏覽頁看 */}
+          {featuredDecks.map((d) => {
+            const title = d.title;
+            const target = resumeTarget(orderOf(bankIndex, d.id), lastIn(pos, d.id), readIds);
+            const to = target && target.kind !== 'done' ? browseHref(browseParams({ scope: d.id, q: target.id })) : browseHref(browseParams({ scope: d.id }));
+            return (
+              <Button key={d.id} size="md" icon={<CardsIcon />} href={to} data-testid={`exam-read-featured-${d.id}`}>
+                {target?.kind === 'resume' ? (
+                  <Trans
+                    id="exam.step.read.featured.resume"
+                    comment="苦練首頁第 1 步的按鈕：接著讀 featured 的講義（期中考複習）；title 是它的名稱（中文，標 lang）"
+                  >
+                    接著讀<span lang="zh-TW">{title}</span>
+                  </Trans>
+                ) : (
+                  <Trans
+                    id="exam.step.read.featured.go"
+                    comment="苦練首頁第 1 步的按鈕：讀 featured 的講義（期中考複習），還沒讀過或都讀完了；title 是它的名稱（中文，標 lang）"
+                  >
+                    讀<span lang="zh-TW">{title}</span>
+                  </Trans>
+                )}
+              </Button>
+            );
+          })}
           <Button size="md" icon={<SearchIcon />} href={href('/browse/')} data-testid="exam-more-browse">
             {t({ id: 'exam.step.read.list', message: '題目清單與搜尋', comment: '苦練首頁第 1 步的次要按鈕：背題瀏覽的清單' })}
           </Button>
@@ -439,6 +491,32 @@ function BankHome() {
                 })
               : t({ id: 'exam.start.order', message: '依講義順序練', comment: '主按鈕：全部題目依講義順序' })}
           </Button>
+          {/* featured 的講義（期中考複習）自己一顆：連到它的練習頁（/<id>/），有做到一半的一輪寫第幾題 */}
+          {featuredDecks.map((d) => {
+            const title = d.title;
+            const count = n(countOf(d));
+            const run = featuredRuns?.get(d.id);
+            const no = n((run?.index ?? 0) + 1);
+            return (
+              <Button key={d.id} size="md" icon={<PlayIcon />} href={href(`/${d.id}/`)} data-testid={`exam-start-featured-${d.id}`}>
+                {run ? (
+                  <Trans
+                    id="exam.start.featured.resume"
+                    comment="苦練首頁第 2 步的按鈕：featured 的講義（期中考複習）有做到一半的一輪；title 是它的名稱（中文，標 lang）、no 是題號（已格式化）"
+                  >
+                    繼續練<span lang="zh-TW">{title}</span>（第 {no} 題）
+                  </Trans>
+                ) : (
+                  <Trans
+                    id="exam.start.featured"
+                    comment="苦練首頁第 2 步的按鈕：練 featured 的講義（期中考複習）；title 是它的名稱（中文，標 lang）、count 是題數（已格式化）"
+                  >
+                    練<span lang="zh-TW">{title}</span>（{count} 題）
+                  </Trans>
+                )}
+              </Button>
+            );
+          })}
           <Button
             size="md"
             icon={<RetryIcon />}

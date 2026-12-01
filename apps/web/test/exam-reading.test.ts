@@ -39,6 +39,12 @@ const index = {
   questionCount: 7,
   decks: [deck('d2', 2, [['hq_d', 'hq_e']]), deck('d1', 1, [['hq_a', 'hq_b'], ['hq_c']]), deck('d3', 3, [['hq_f', 'hq_g']])],
 } as unknown as HandoutManifestEntry;
+/** 多一份 featured 的講義（期末的「期中考複習」，2026-12-01）：order 排最前面、不算進「全部」 */
+const starred = {
+  ...index,
+  questionCount: 9,
+  decks: [...index.decks, { ...deck('d4', 0, [['hq_h', 'hq_i']]), featured: true }],
+} as unknown as HandoutManifestEntry;
 const mark = (questionId: string, answerRev = 1): ReadMark => ({ questionId, answerRev, at: '2026-11-06T00:00:00Z' });
 const revs = (id: string): number | undefined => (/^hq_[a-g]$/.test(id) ? 1 : undefined);
 
@@ -53,6 +59,21 @@ describe('背題瀏覽：範圍與已讀', () => {
     expect(parseShow('read')).toBe('read');
     expect(parseShow('x')).toBe('all');
     expect(parseShow(null)).toBe('all');
+  });
+
+  it('featured 的講義不算進「全部」（2026-12-01）：全部的順序沒有它的題、它自己的範圍有；上次停的題不在順序裡時照樣能算接著讀', () => {
+    expect(orderOf(starred, ALL_SCOPE)).toEqual(['hq_a', 'hq_b', 'hq_c', 'hq_d', 'hq_e', 'hq_f', 'hq_g']);
+    expect(orderOf(starred, 'd4')).toEqual(['hq_h', 'hq_i']);
+    expect(scopeOf(starred, 'd4')).toBe('d4');
+    const all = orderOf(starred, ALL_SCOPE);
+    // 上次停在 hq_h（featured 那一份的題）、全部一題都沒讀：還是從第一題開始
+    expect(resumeTarget(all, 'hq_h', new Set())).toEqual({ kind: 'start', id: 'hq_a' });
+    // 讀過 hq_a 與 hq_h：接著讀全部的第一題未讀
+    expect(resumeTarget(all, 'hq_h', new Set(['hq_a', 'hq_h']))).toEqual({ kind: 'resume', id: 'hq_b' });
+    // 全部都讀完、上次停的題不在順序裡：都讀完了，回第一題
+    expect(resumeTarget(all, 'hq_h', new Set([...all, 'hq_h']))).toEqual({ kind: 'done', id: 'hq_a' });
+    // 它自己的範圍照舊
+    expect(resumeTarget(orderOf(starred, 'd4'), 'hq_h', new Set(['hq_h']))).toEqual({ kind: 'resume', id: 'hq_i' });
   });
 
   it('已讀只有一份：同一題在「全部」與講義裡一起算，各範圍的數字加得起來', () => {

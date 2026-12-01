@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { firstMockScopeOf, isMockScope, mockScopeIds, mockScopeKind, mockScopeKinds } from '../src/features/exam/mock-scope.ts';
 import type { HandoutManifestEntry } from '../src/lib/content.ts';
 
-const deck = (id: string, order: number, questionIds: string[], source?: 'pptx' | 'csv') => ({
+const deck = (id: string, order: number, questionIds: string[], source?: 'pptx' | 'csv', featured?: true) => ({
   id,
   order,
   code: `1-${order}`,
@@ -13,6 +13,7 @@ const deck = (id: string, order: number, questionIds: string[], source?: 'pptx' 
   sections: [{ id: `${id}s1`, title: '整份', questionIds }],
   file: `content/zh-TW/handout_${id}.x.json`,
   ...(source ? { source } : {}),
+  ...(featured ? { featured } : {}),
 });
 
 /** 期中那種：只有講義（索引裡 d2 排在 d1 前面） */
@@ -43,6 +44,9 @@ const layered: HandoutManifestEntry = {
   review: { excluded: 0, check: 0, file: 'x' },
 };
 
+/** 期末那種再加一份 featured 的講義（期中考複習，2026-12-01）：order 排最前面、不算進「全部」 */
+const starred: HandoutManifestEntry = { ...layered, decks: [...layered.decks, deck('d5', 0, ['hq_a5555551'], 'csv', true)], questionCount: 7 };
+
 describe('mockScopeKind', () => {
   it('all、g 開頭是分類、r 開頭是角色、其餘當講義', () => {
     expect(mockScopeKind('all')).toBe('all');
@@ -59,6 +63,11 @@ describe('mockScopeKind', () => {
 describe('mockScopeIds', () => {
   it('all 是全部題目、依講義的 order（不是索引裡的順序）', () => {
     expect(mockScopeIds(plain, 'all')).toEqual(['hq_a1111111', 'hq_a2222221', 'hq_a2222222', 'hq_a3333331', 'hq_a3333332']);
+  });
+  it('featured 的講義（2026-12-01）：all 不含它的題；它自己仍是合法的範圍、題是它的', () => {
+    expect(mockScopeIds(starred, 'all')).toEqual(mockScopeIds(layered, 'all'));
+    expect(mockScopeIds(starred, 'd5')).toEqual(['hq_a5555551']);
+    expect(isMockScope(starred, 'd5')).toBe(true);
   });
   it('講義是那一份的題；不存在的講義是空的', () => {
     expect(mockScopeIds(plain, 'd2')).toEqual(['hq_a2222221', 'hq_a2222222']);
@@ -108,5 +117,9 @@ describe('mockScopeKinds 與 firstMockScopeOf', () => {
     expect(firstMockScopeOf(layered, 'deck')).toBe('d1');
     expect(firstMockScopeOf(plain, 'group')).toBe('all');
     expect(firstMockScopeOf(plain, 'role')).toBe('all');
+  });
+  it('切到「各份講義」時跳過 featured 的講義（2026-12-01，膠囊順序不變、預設是第一份講義）；只有 featured 的講義時才退回它', () => {
+    expect(firstMockScopeOf(starred, 'deck')).toBe('d1');
+    expect(firstMockScopeOf({ ...plain, decks: [deck('d5', 0, ['hq_a5555551'], 'csv', true)] }, 'deck')).toBe('d5');
   });
 });

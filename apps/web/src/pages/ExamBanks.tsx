@@ -1,6 +1,7 @@
 // 考試苦練的題庫選擇頁（2026-11-29，02 第 1.1 節）：/exam/，列 manifest.handouts 的每個題庫一張卡（期中考、期末考…），
 // 卡上是標題、說明、講義數與題數、這台裝置在這個題庫練過幾題與熟練幾題，主要按鈕進 /exam/<題庫>/。只讀 manifest 與這台裝置的紀錄，不載題庫。
 // 可索引（苦練區對外的入口）；介面重用 exam.css 既有的 class，不加新 CSS。
+// 講義數與題數是「全部」的（不含 featured 的講義，2026-12-01）；有 featured 的講義（期中考複習）時另外一行寫「另有⋯」。
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useEffect, useState } from 'react';
 import { formatNumber, formatPercent, localePath } from '@ledgerland/i18n';
@@ -8,7 +9,7 @@ import { ArrowRightIcon, Button, Card, ErrorState, ProgressBar, TopBar } from '@
 import { bankPath, bankStates } from '../features/exam/bank.ts';
 import { useBankTexts } from '../features/exam/bank-text.ts';
 import { getExamDb, type QuestionState } from '../features/exam/db.ts';
-import { allQuestionIds } from '../features/exam/sets.ts';
+import { allQuestionIds, mainDecks } from '../features/exam/sets.ts';
 import { statsOf } from '../features/exam/stats.ts';
 import { loadHandoutBanks, type HandoutManifestEntry } from '../lib/content.ts';
 import { usePageReady } from '../lib/page-ready.tsx';
@@ -77,8 +78,9 @@ export default function ExamBanks() {
         const text = bankText(bank.id, bank);
         const ids = allQuestionIds(bank);
         const stats = statsOf(ids, bankStates(state.states, bank));
-        const decks = n(bank.decks.length);
+        const decks = n(mainDecks(bank).length);
         const total = n(ids.length);
+        const featured = bank.decks.filter((d) => d.featured === true);
         return (
           <Card as="section" key={bank.id} className="ll-exam-hero" aria-labelledby={`ll-exam-bank-${bank.id}`} data-testid={`exam-bank-${bank.id}`}>
             <h2 id={`ll-exam-bank-${bank.id}`} className="ll-exam-hero__title">
@@ -88,6 +90,20 @@ export default function ExamBanks() {
             <p className="ll-exam-hero__note ll-num" data-testid={`exam-bank-size-${bank.id}`}>
               {t({ id: 'exam.banks.size', message: `${decks} 份講義、${total} 題`, comment: '題庫選擇頁的卡：這個題庫有幾份講義、幾題；數字已格式化' })}
             </p>
+            {featured.map((d) => {
+              const title = d.title;
+              const count = n(d.sections.reduce((sum, s) => sum + s.questionIds.length, 0));
+              return (
+                <p key={d.id} className="ll-exam-hero__note ll-num" data-testid={`exam-bank-featured-${bank.id}`}>
+                  <Trans
+                    id="exam.banks.featured"
+                    comment="題庫選擇頁的卡：講義數與題數下面一行，featured 的講義（期中考複習）另外算；title 是它的名稱（中文，標 lang）、count 是題數（已格式化）"
+                  >
+                    另有<span lang="zh-TW">{title}</span> {count} 題
+                  </Trans>
+                </p>
+              );
+            })}
             <div className="ll-exam-hero__progress">
               <ProgressBar size="md" value={stats.practised} max={stats.total || 1} />
               <span className="ll-exam-hero__count ll-num" data-testid={`exam-bank-progress-${bank.id}`}>

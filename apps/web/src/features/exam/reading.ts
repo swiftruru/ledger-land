@@ -1,8 +1,10 @@
 // 背題瀏覽的閱讀進度（2026-11-06）：已讀、上一題與下一題、接著讀要去哪一題、上次停的位置。純函式，不碰儲存。
 // 範圍（scope）：all 是全部，其餘是講義 ID（d1）。已讀只有一份、以題目 ID 為鍵，任何範圍的數字都由它算出來，所以「全部」與各份講義一定對得起來。
+// 全部＝不含 featured 的講義（2026-12-01，sets.ts 的 mainDecks）；featured 的講義（期中考複習）仍是合法的範圍，自己一條線。
 // 位置跟著題目走：在哪一個範圍讀到一題，更新的都是「那一題所屬講義的位置」與「整體最後的位置」。
 import type { HandoutManifestEntry } from '../../lib/content.ts';
 import type { ReadMark } from './read-db.ts';
+import { mainDecks } from './sets.ts';
 
 export const ALL_SCOPE = 'all';
 
@@ -38,11 +40,9 @@ const sortedDecks = (index: HandoutManifestEntry) => [...index.decks].sort((a, b
 export const scopeOf = (index: HandoutManifestEntry, wanted: string | null): string =>
   wanted !== null && index.decks.some((d) => d.id === wanted) ? wanted : ALL_SCOPE;
 
-/** 範圍內依講義順序的題目 ID */
+/** 範圍內依講義順序的題目 ID；全部不含 featured 的講義 */
 export function orderOf(index: HandoutManifestEntry, scope: string): string[] {
-  return sortedDecks(index)
-    .filter((d) => scope === ALL_SCOPE || d.id === scope)
-    .flatMap((d) => d.sections.flatMap((s) => s.questionIds));
+  return (scope === ALL_SCOPE ? mainDecks(index) : sortedDecks(index).filter((d) => d.id === scope)).flatMap((d) => d.sections.flatMap((s) => s.questionIds));
 }
 
 /** 已讀的題：紀錄裡的答案版本和現在的題庫一樣才算（答案改過的題回到未讀）；題庫裡沒有的題不算 */

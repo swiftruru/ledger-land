@@ -26,6 +26,11 @@ const midterm = bank('midterm', [
   { id: 'd2', order: 2, questionIds: ['hq_b1'] },
 ]);
 const final = bank('final', [{ id: 'd1', order: 1, questionIds: ['hq_f1'] }]);
+/** 期末再加一份 featured 的講義（期中考複習，2026-12-01）：不算進「全部」，但紀錄要留 */
+const starred: HandoutManifestEntry = {
+  ...final,
+  decks: [...final.decks, { ...final.decks[0]!, id: 'd19', order: 0, featured: true, sections: [{ id: 'd19s1', title: 's', questionIds: ['hq_m1'] }] }],
+};
 const state = (questionId: string): QuestionState => ({
   questionId,
   answerRev: 1,
@@ -74,6 +79,12 @@ describe('bank：過濾紀錄與反查題庫', () => {
     const attempts = ['hq_f1', 'hq_a2', 'hq_zz'].map(attempt);
     expect(bankAttempts(attempts, midterm).map((a) => a.questionId)).toEqual(['hq_a2']);
     expect(bankAttempts(attempts, final).map((a) => a.questionId)).toEqual(['hq_f1']);
+  });
+  it('featured 的講義的題（2026-12-01）一樣是這個題庫的：bankStates、bankAttempts 留著、bankOfQuestion 查得到', () => {
+    const states = new Map(['hq_f1', 'hq_m1', 'hq_a1'].map((id) => [id, state(id)]));
+    expect([...bankStates(states, starred).keys()]).toEqual(['hq_f1', 'hq_m1']);
+    expect(bankAttempts(['hq_m1', 'hq_a1'].map(attempt), starred).map((a) => a.questionId)).toEqual(['hq_m1']);
+    expect(bankOfQuestion([midterm, starred], 'hq_m1')).toBe('final');
   });
   it('bankOfQuestion：一題在哪個題庫，都沒有回 null', () => {
     expect(bankOfQuestion([midterm, final], 'hq_b1')).toBe('midterm');
