@@ -317,7 +317,7 @@ function Mock() {
     const kind = mockScopeKind(scope);
     const kindLabels: Record<MockScopeKind, string> = {
       all: t({ id: 'exam.mock.scopeKind.all', message: '全部講義', comment: '模擬考範圍種類：全部講義（不分類、不分角色）' }),
-      group: t({ id: 'exam.mock.scopeKind.group', message: '依分類', comment: '模擬考範圍種類：挑一類交易（期末題庫的七類）' }),
+      group: t({ id: 'exam.mock.scopeKind.group', message: '依分類', comment: '模擬考範圍種類：挑一類交易（期末題庫的六類）' }),
       role: t({ id: 'exam.mock.scopeKind.role', message: '依角色', comment: '模擬考範圍種類：挑一個利害關係人角色（期末題庫的五個角色）' }),
       deck: t({ id: 'exam.mock.scopeKind.deck', message: '各份講義', comment: '模擬考範圍種類：挑一份講義或考卷' }),
     };
@@ -402,7 +402,7 @@ function Mock() {
                 onChange={(v) => pick({ scope: v })}
                 options={[
                   { value: 'all', label: t({ id: 'exam.mock.scope.allHandouts', message: '全部講義', comment: '模擬考範圍：這個題庫的全部講義' }) },
-                  // 膠囊寫編號（考卷是卷別 A、B，排在講義後面）；可讀名稱講義是「講義 N」、考卷是它的名稱（2026-11-30）
+                  // 膠囊寫編號（期中考複習寫它的 code「期中考」，排在講義後面）；可讀名稱講義是「講義 N」、期中考複習是它的名稱（2026-11-30）
                   ...deckOptions,
                 ]}
               />

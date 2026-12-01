@@ -351,7 +351,7 @@ describe('多題庫（2026-11-29）', () => {
     const twoDecksFeatured = { ...twoDecks, decks: twoDecks.decks.map((d: { id: string }) => (d.id === 'd2' ? { ...d, featured: true as const } : d)) };
     expect(
       validateHandout(
-        { ...twoDecksFeatured, groups: [{ id: 'g1', title: { 'zh-TW': '一', en: 'One' }, decks: ['d1'] }] } as typeof decks,
+        { ...twoDecksFeatured, groups: [{ id: 'g1', title: { 'zh-TW': '一', en: 'One' }, decks: ['d1'] }] } as unknown as typeof decks,
         ids,
         bank,
         'midterm',

@@ -111,6 +111,8 @@ export interface HandoutDeckEntry {
   questionCount: number;
   /** 來源（2026-11-30）：pptx 是講義；csv 是老師的考卷（期中考 A、B 卷），介面稱「考卷」不稱「講義」，題目的位置寫第幾題不寫頁次。省略視為 pptx */
   source?: 'pptx' | 'csv';
+  /** 不歸任何分類、題庫首頁上方自己一張卡（2026-12-01）：期末題庫的「期中考複習」（兩份期中考考卷合成一份 80 題），老師要它顯眼、也不分卷別；省略就是一般講義 */
+  featured?: true;
   sections: { id: string; title: string; questionIds: string[] }[];
   /** 這份講義收錄的題（HandoutDeckFile），路徑不含語系以外的前綴，和 files 一樣是 content/zh-TW/… */
   file: string;
