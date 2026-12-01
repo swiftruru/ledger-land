@@ -402,7 +402,7 @@ function Mock() {
                 onChange={(v) => pick({ scope: v })}
                 options={[
                   { value: 'all', label: t({ id: 'exam.mock.scope.allHandouts', message: '全部講義', comment: '模擬考範圍：這個題庫的全部講義' }) },
-                  // 膠囊寫編號（期中考複習寫它的 code「期中考」，排在講義後面）；可讀名稱講義是「講義 N」、期中考複習是它的名稱（2026-11-30）
+                  // 膠囊寫編號（期中考複習寫它的 code「期中考」，依 order 排在講義前面）；可讀名稱講義是「講義 N」、期中考複習是它的名稱（2026-11-30）
                   ...deckOptions,
                 ]}
               />

@@ -2,7 +2,8 @@
 // 只收陳老師講義的練習題，題目與答案照講義。只讀 manifest.handouts 裡這個題庫的小索引與這台裝置的紀錄（features/exam/db.ts，用題庫的題目 ID 過濾），
 // 不載題庫本身，但畫好後會請 Service Worker 把這個題庫的講義檔抓進快取（features/exam/prefetch.ts）。整體進度（練過、熟練、答對率）、入口（依講義順序、隨機抽 N 題、只練錯過的、只練不熟的）、
 // 選項順序的開關、講義的入口（有分類的題庫一類一張卡、各份講義收在卡裡，2026-11-29；沒有分類的題庫一段的講義一列、多段的講義一張卡列各段）。熟練 = 連續答對兩次（features/exam/stats.ts）。
-// featured 的講義（2026-12-01，期末題庫的「期中考複習」）不歸分類，在三個步驟卡上面自己一張卡（老師要它顯眼），下面的分類與講義清單不再列它。
+// featured 的講義（2026-12-01，期末題庫的「期中考複習」）不歸分類、order 排最前面（背題瀏覽的清單、篩選膠囊、模擬考的膠囊與全部題目的順序都自然在第一個），
+// 第 1 步「先讀題」的說明多一句提到它；分類與講義清單不列它（使用者 2026-12-01：不要自己一張卡，併進先讀題的流程）。
 // :bank 是舊題組 ID（/exam/d1/、/exam/all/、/exam/formula:fm_…/，2026-11-29 之前的網址）時轉到 /exam/midterm/<題組>/；不是題庫就是「沒有這個題庫」。
 // 版面（2026-11-06）：三張步驟卡，先讀題（背題瀏覽，主要按鈕直接進閱讀頁）、再自己練（作答）、最後模擬考；
 // 其中一張掛「建議」的標籤、主要按鈕用實心的（features/exam/steps.ts）。很多人還沒看過題目，所以讀題排第一。
@@ -44,7 +45,7 @@ import { ExamBadgeToast } from '../features/badges/ExamBadgeToast.tsx';
 import { useExamBadgeText } from '../features/badges/exam-text.ts';
 import { bankPath, bankStates, MIDTERM_BANK, runKey } from '../features/exam/bank.ts';
 import { useBankText } from '../features/exam/bank-text.ts';
-import { deckCodeLabel } from '../features/exam/deck-label.ts';
+import { deckCodeLabel, deckName } from '../features/exam/deck-label.ts';
 import { getExamDb, type QuestionState } from '../features/exam/db.ts';
 import { scheduleHandoutPrefetch } from '../features/exam/prefetch.ts';
 import { COUNT_OPTIONS, DEFAULT_RANDOM_COUNT, type CountOption } from '../features/exam/options.ts';
@@ -209,9 +210,9 @@ function BankHome() {
   const n = (x: number) => formatNumber(x, locale);
   const bankIndex = state.index;
   const decks = [...bankIndex.decks].sort((a, b) => a.order - b.order);
-  // 自己一張卡的講義（2026-12-01）：排在三個步驟卡上面；分類與下面的講義清單都不列它
+  // featured 的講義（2026-12-01，期中考複習）：order 排最前面，第 1 步的說明提到它；分類與下面的講義清單都不列它
   const featuredDecks = decks.filter((d) => d.featured === true);
-  // 一段的講義一列、多段的講義一張卡（見下面「各份講義」）；featured 的已經在上面，不再列一次
+  // 一段的講義一列、多段的講義一張卡（見下面「各份講義」）；featured 的不列
   const rowDecks = decks.filter((d) => d.featured !== true && d.sections.length === 1);
   const cardDecks = decks.filter((d) => d.featured !== true && d.sections.length > 1);
   // 講義的分類（期末考依交易性質分六類；期中考沒有）：有分類時首頁是一類一張卡，講義列收在卡裡
@@ -272,7 +273,8 @@ function BankHome() {
   const readScope = inLast && inLast.kind === 'done' && lastScope !== ALL_SCOPE ? ALL_SCOPE : lastScope;
   const readTarget = readScope === lastScope ? inLast : resumeTarget(orderOf(bankIndex, ALL_SCOPE), pos.last, readIds);
   const readDeck = decks.find((d) => d.sections.some((sec) => readTarget !== null && sec.questionIds.includes(readTarget.id)));
-  const readCode = readDeck?.code ?? '';
+  // 上次讀到的那一份怎麼稱呼：講義是「講義 N」，考卷（期中考複習）是名稱（deck-label.ts）
+  const readName = readDeck ? deckName(t, readDeck) : '';
   const browseHref = (params: Record<string, string>) => {
     const query = new URLSearchParams(params).toString();
     return href('/browse/') + (query ? `?${query}` : '');
@@ -346,46 +348,6 @@ function BankHome() {
         </Trans>
       </p>
 
-      {/* 自己一張卡的講義（2026-12-01）：期末題庫的「期中考複習」（兩份期中考考卷合成一份 80 題），老師要它顯眼，放在三個步驟卡上面；
-          沿用步驟卡的 class，沒有自己的 CSS。只寫這是期中考考過的題與先練一輪熱身，不寫期末會考哪些 */}
-      {featuredDecks.map((d) => {
-        const ids = d.sections.flatMap((s) => s.questionIds);
-        const ds = statsOf(ids, states);
-        const count = n(ids.length);
-        return (
-          <Card as="section" key={d.id} className="ll-exam-hero" aria-labelledby={`ll-exam-featured-${d.id}`} data-testid={`exam-featured-${d.id}`}>
-            <h2 id={`ll-exam-featured-${d.id}`} className="ll-exam-hero__title" lang="zh-TW">
-              {d.title}
-            </h2>
-            <p className="ll-exam-hero__note">
-              {t({
-                id: 'exam.featured.note',
-                message: `期中考考過的 ${count} 題，先練一輪熱身。`,
-                comment: '苦練首頁上方自己一張卡的講義（期中考複習）的說明；count 是題數（已格式化）',
-              })}
-            </p>
-            <div className="ll-exam-hero__progress">
-              <ProgressBar size="md" value={ds.practised} max={ds.total || 1} />
-              <span className="ll-exam-hero__count ll-num" data-testid={`exam-featured-count-${d.id}`}>
-                {deckCounts(ids, ds)}
-              </span>
-            </div>
-            <div className="ll-exam-hero__actions">
-              <Button variant="primary" size="md" icon={<PlayIcon />} href={href(`/${d.id}/`)} data-testid={`exam-featured-practise-${d.id}`}>
-                {t({ id: 'exam.featured.practise', message: `練這 ${count} 題`, comment: '自己一張卡的講義的主要按鈕：練這一份；count 是題數（已格式化）' })}
-              </Button>
-              <Button size="md" icon={<CardsIcon />} href={browseHref(browseParams({ scope: d.id }))} data-testid={`exam-featured-read-${d.id}`}>
-                {t({
-                  id: 'exam.featured.read',
-                  message: '先讀題',
-                  comment: '自己一張卡的講義的次要按鈕：到背題瀏覽並選好這一份（不稱「講義」，它是考卷合成的）',
-                })}
-              </Button>
-            </div>
-          </Card>
-        );
-      })}
-
       {/* 第 1 步：先讀題（背題瀏覽）。很多人還沒看過題目，這一步放最上面；主要按鈕直接進閱讀頁 */}
       <Card as="section" className="ll-exam-hero" aria-labelledby="ll-exam-step-read" data-testid="exam-step-read">
         {stepHead('read', 1)}
@@ -397,6 +359,22 @@ function BankHome() {
             id: 'exam.step.read.desc',
             message: '還沒看過題目的話從這裡開始：題目、正解與解析一起看，一次一題，不用先作答。可以用關鍵字找題，也可以遮住答案或列印。',
             comment: '苦練首頁第 1 步的說明',
+          })}
+          {/* featured 的講義（期中考複習）排在清單最前面：只說它在清單最前面、可以熱身，不說期末會考什麼 */}
+          {featuredDecks.map((d) => {
+            const title = d.title;
+            const count = n(d.sections.reduce((sum, s) => sum + s.questionIds.length, 0));
+            return (
+              <span key={d.id} data-testid="exam-step-read-featured">
+                {' '}
+                <Trans
+                  id="exam.step.read.featured"
+                  comment="苦練首頁第 1 步的說明後面多的一句：featured 的講義（期中考複習）排在題目清單最前面；title 是它的名稱（中文，標 lang）、count 是題數（已格式化）"
+                >
+                  <span lang="zh-TW">{title}</span>的 {count} 題排在清單最前面，可以先從那裡熱身。
+                </Trans>
+              </span>
+            );
           })}
         </p>
         <div className="ll-exam-hero__progress">
@@ -415,8 +393,8 @@ function BankHome() {
                 ? t({ id: 'exam.step.read.go', message: '從第一題開始讀', comment: '苦練首頁第 1 步的按鈕：還沒讀過' })
                 : t({
                     id: 'exam.step.read.resume',
-                    message: `接著讀（講義 ${readCode}）`,
-                    comment: '苦練首頁第 1 步的按鈕：回到上次的進度；readCode 是講義編號',
+                    message: `接著讀（${readName}）`,
+                    comment: '苦練首頁第 1 步的按鈕：回到上次的進度；readName 是「講義 N」或考卷的名稱（期中考複習）',
                   })}
           </Button>
           <Button size="md" icon={<SearchIcon />} href={href('/browse/')} data-testid="exam-more-browse">
