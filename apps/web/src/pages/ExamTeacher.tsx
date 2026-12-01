@@ -244,25 +244,34 @@ function BankSection({
           comment: '給老師的頁面的統計裡的一段：先不收之外、還想請教老師的題數（已格式化）；開頭的逗號是接在前一段後面',
         })
       : '';
+  // 「已收錄，想請教」的題有才多一句（2026-12-02 期末的 7 題老師回覆後是 0，不寫「另外 0 題」）
+  const checkText =
+    counts.check > 0
+      ? t({
+          id: 'exam.teacher.statsCheck',
+          message: `另外 ${check} 題已經收錄，也想請老師看看。`,
+          comment: '給老師的頁面的統計的最後一句：已收錄但想請老師看看的題數（已格式化）；接在前一句的句號後面',
+        })
+      : '';
   const stats =
-    skipped > 0
+    (skipped > 0
       ? t({
           id: 'exam.teacher.statsSkipped2',
-          message: `目前收錄 ${total} 題；有 ${excluded} 題我還沒收錄，其中${skippedKinds}是依老師交代先不收${restText}；另外 ${check} 題已經收錄，也想請老師看看。`,
+          message: `目前收錄 ${total} 題；有 ${excluded} 題我還沒收錄，其中${skippedKinds}是依老師交代先不收${restText}。`,
           comment:
             '給老師的頁面的統計：有依老師交代先不收的題時用這一句；skippedKinds 是「財務指標類 N 題」這種片段、restText 是「，其餘 N 題想先請教老師」或空字串；數字都已格式化',
         })
       : counts.conflicting_answer > 0
         ? t({
             id: 'exam.teacher.stats',
-            message: `目前收錄 ${total} 題；有 ${excluded} 題我還沒收錄（兩份講義答案不同 ${conflict}、解析想請教 ${explanation}），想先請教老師；另外 ${check} 題已經收錄，也想請老師看看。`,
+            message: `目前收錄 ${total} 題；有 ${excluded} 題我還沒收錄（兩份講義答案不同 ${conflict}、解析想請教 ${explanation}），想先請教老師。`,
             comment: '給老師的頁面的統計；數字都已格式化',
           })
         : t({
             id: 'exam.teacher.statsNoConflict',
-            message: `目前收錄 ${total} 題；有 ${excluded} 題我還沒收錄，想先請教老師；另外 ${check} 題已經收錄，也想請老師看看。`,
+            message: `目前收錄 ${total} 題；有 ${excluded} 題我還沒收錄，想先請教老師。`,
             comment: '給老師的頁面的統計：沒有「兩份講義答案不同」的題時用這一句；數字都已格式化',
-          });
+          })) + checkText;
   const slideRef = (q: HandoutReviewQuestion) => {
     const d = review.decks.find((x) => x.id === q.deck);
     return t({

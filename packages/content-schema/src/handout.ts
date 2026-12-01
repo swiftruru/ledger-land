@@ -47,11 +47,11 @@ export const HandoutBanks = z
 export type HandoutBanks = z.infer<typeof HandoutBanks>;
 
 /**
- * 不收或請老師確認的原因（2026-11-29 起六種）：
+ * 不收或請老師確認的原因（2026-11-29 起六種，2026-12-02 加 teacher_declined）：
  * conflicting_answer 答案在兩份講義不同、explanation_issue 解析有錯字或和公式不合、check 照收但請老師確認、disputed 題目或答案有疑義、
- * ratio 考的是指標計算（不在這個題庫的範圍）、other_type 不是這個題庫收的題型。
+ * ratio 考的是指標計算（不在這個題庫的範圍）、other_type 不是這個題庫收的題型、teacher_declined 問過老師、老師回覆不收（不再列在問老師頁，說明留著當紀錄）。
  */
-export const HANDOUT_EXCLUSION_REASONS = ['conflicting_answer', 'explanation_issue', 'check', 'disputed', 'ratio', 'other_type'] as const;
+export const HANDOUT_EXCLUSION_REASONS = ['conflicting_answer', 'explanation_issue', 'check', 'disputed', 'ratio', 'other_type', 'teacher_declined'] as const;
 export const HandoutExclusionReason = z.enum(HANDOUT_EXCLUSION_REASONS);
 export type HandoutExclusionReason = z.infer<typeof HandoutExclusionReason>;
 
@@ -68,6 +68,7 @@ export const HANDOUT_EXCLUSION_RULES: Readonly<Record<HandoutExclusionReason, Ha
   disputed: { included: false, review: true, noteRequired: true },
   ratio: { included: false, review: true, noteRequired: false },
   other_type: { included: false, review: true, noteRequired: false },
+  teacher_declined: { included: false, review: false, noteRequired: true },
 };
 /** 不收的原因（defaultReason 只能用這些） */
 export const EXCLUDING_REASONS = HANDOUT_EXCLUSION_REASONS.filter((r) => !HANDOUT_EXCLUSION_RULES[r].included);
